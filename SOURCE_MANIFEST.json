@@ -1,6 +1,6 @@
 {
   "product": "PlasmidCraft",
-  "version": "0.4.0",
+  "version": "0.41.0",
   "files": [
     {
       "path": ".gitattributes",
@@ -132,11 +132,11 @@
     },
     {
       "path": "docs/CLONING_DESIGN.md",
-      "sha256": "5549b3766432d812ab33769c4e2d8136deacd5c8a39474746141e883b684d1c3"
+      "sha256": "1dcdc3538c38354621acf277bcf1594f8a90b173f1328b6e75f2586ccdc6d768"
     },
     {
       "path": "docs/CODON_OPTIMIZATION.md",
-      "sha256": "9bfe3b4187a26016aca0b5b87afd738e6c9fc3f4372d8dec154664fef544009c"
+      "sha256": "d161a059f01e4d41429a2869c94a966497e1e4448b040b5755b11da52b1e32dc"
     },
     {
       "path": "docs/DESKTOP.md",
@@ -148,11 +148,11 @@
     },
     {
       "path": "docs/GETTING_STARTED.md",
-      "sha256": "e3aad78f13c70a6100fe8cde37e1c250ca12f53b33d8628b62bcbe9e864cb1af"
+      "sha256": "abf6f736b9e6fecefb419f766de56fffba9a7dac80f808dfbece807fe82cbbec"
     },
     {
       "path": "docs/INSTALLING.md",
-      "sha256": "6af819c4addc657404080b18bd387885558f618c9b4fff5e4f502c70a64e2831"
+      "sha256": "5ae4c05609acd36e25bce53b0e49c028824b4704f04a1df09c2e63d52e5681c4"
     },
     {
       "path": "docs/MUTAGENESIS.md",
@@ -188,7 +188,7 @@
     },
     {
       "path": "docs/WORKFLOWS.md",
-      "sha256": "2496cd84406210debc219ad6a302eb61769661f8aa6c9fa6cd448f4a3bb8b9bc"
+      "sha256": "c503f9c426820da4bdd0a08ad2f3e38937896288edd6375f4f3beb1860138ab5"
     },
     {
       "path": "examples/pET-21b(+).dna",
@@ -196,7 +196,7 @@
     },
     {
       "path": "Launch PlasmidCraft.command",
-      "sha256": "8e212c475949b28732c7f84e701a7d4a44c85f040a1ada01a578408bb208af17"
+      "sha256": "c00a4cc1427fa50f7ca994ec5b07cbb47284b79d0adcf0fe026055a1e8879ead"
     },
     {
       "path": "LICENSE",
@@ -204,7 +204,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "82106741ad16287d136faa2767bf35b1049aa6b15fa160e46d2e4f0e15cea647"
+      "sha256": "ebb18f1d2715d7a1e698113952047e7f42d36242157788aba2b2ee8074c88aa6"
     },
     {
       "path": "pnpm-lock.yaml",
@@ -220,7 +220,7 @@
     },
     {
       "path": "RELEASE_NOTES.md",
-      "sha256": "d7e0a0697acddf22c01edf79d3581d56ff4e5b05a1ca2a4942509a8c9c307158"
+      "sha256": "8d145b79fb240435326d6bb98ac8486b1c0fc92289f6fbf12498860e3b6c816c"
     },
     {
       "path": "scripts/build-ai-runtime.mjs",
@@ -292,11 +292,11 @@
     },
     {
       "path": "src-tauri/Cargo.lock",
-      "sha256": "e9500576be268c62c8ae3f18f731688079fcf90ef102181e322de65a1e60b24b"
+      "sha256": "0be81bc5206c361d829efb8cb47818077d99d02c3779d4e1c9dd5dd4fcb9580a"
     },
     {
       "path": "src-tauri/Cargo.toml",
-      "sha256": "9c93553650f5c98579351e8a871baaa5277be76938a52c7ed74a1cd2841a8ea8"
+      "sha256": "778b718c737c3dd14b235f5936a7a91ebc97fcdfe06f4de91b54a28d6b2bca55"
     },
     {
       "path": "src-tauri/file-associations/Info.plist",
@@ -432,7 +432,7 @@
     },
     {
       "path": "src-tauri/src/lib.rs",
-      "sha256": "2be81635e4b35ff7d5079fc90d5d162d5f2b20fbc664225a0ec5d09c70857eb9"
+      "sha256": "4e3aff691a12347694fb5ef513aecba1db83ab3ba622baf825f87a3760bc4494"
     },
     {
       "path": "src-tauri/src/main.rs",
@@ -443,8 +443,12 @@
       "sha256": "26e8608a2838bfe886255396dd7524f44bef156f852364c5193d2096d092960d"
     },
     {
+      "path": "src-tauri/src/updates.rs",
+      "sha256": "db4f0a145ff6e526fbe002d2e7b2cbfbabf0f03d5c6d749d7596f1e7f5b1a3dc"
+    },
+    {
       "path": "src-tauri/tauri.conf.json",
-      "sha256": "c5e32584dae32ce75fd6be614ef69d1810d0311962d17d60fde7c0bd08192df2"
+      "sha256": "eb1afd767310ae570cb9c73ce15ee3684e14d152c8ae699cb4ddb0ca0ee25ad4"
     },
     {
       "path": "src-tauri/tauri.windows.conf.json",
@@ -564,7 +568,7 @@
     },
     {
       "path": "tests/cloning-design.test.mjs",
-      "sha256": "55b2ddb0145d8c15aece1ac18dba7ec08d4a292d8a0f46f5284a1bd6be087844"
+      "sha256": "9908715de113357d4d2dd180f022c8c5722e7901dacccd9f07017a7a12037e1e"
     },
     {
       "path": "tests/codon-reference.mjs",
@@ -572,11 +576,11 @@
     },
     {
       "path": "tests/codon-ui-smoke.mjs",
-      "sha256": "7706bf2bf8a0d6200c9e15e80474a196b65567d8aad28603b4be1a66cfe062c6"
+      "sha256": "46c200e3aac25a5c7e3cd7e8c001a198f602513b3753182c90e069dfdc35992a"
     },
     {
       "path": "tests/codon.test.mjs",
-      "sha256": "2c1fff11d014275bf89689a975b3e740f42b94ffa9665162a26282f8eb932fe2"
+      "sha256": "2c268971973eb511df55203fd788e6679d56ce582fb52c448e2c38d55452a381"
     },
     {
       "path": "tests/compact-map.test.mjs",
@@ -604,7 +608,7 @@
     },
     {
       "path": "tests/desktop-bridge-smoke.mjs",
-      "sha256": "4425f9c130e14d5da7639ffd6ec4c38928bb72452364f176f67d7e710697750d"
+      "sha256": "a6ea5c9fbbbf3f6690c24920ad444ae03605ba096fad9b8954adb99dd520aec2"
     },
     {
       "path": "tests/desktop-launcher.test.mjs",
@@ -624,7 +628,7 @@
     },
     {
       "path": "tests/enzyme-ui-smoke.mjs",
-      "sha256": "6d5b421fb5b7a0a39ce3b734268b7701d64f4d9b1c09724ac03d683771445dd5"
+      "sha256": "d7774dac691ce016cbb1d23e16f93d64917f101ae256cd8828ac7e42f7a0d444"
     },
     {
       "path": "tests/fixtures/enzyme-reference.json",
@@ -688,7 +692,7 @@
     },
     {
       "path": "tests/platform.test.mjs",
-      "sha256": "30fd0bff2d6d1d16b3bf00f0b7289f9ff014d6cfeeb50039169612edc45a1579"
+      "sha256": "339ddf4dfabeca2a1abd64d8b82af3ff673d9fb119a3bb2df00df98e19ec0a43"
     },
     {
       "path": "tests/primer-duplex-preview-ui-smoke.mjs",
@@ -800,11 +804,11 @@
     },
     {
       "path": "tests/workflows-ui-smoke.mjs",
-      "sha256": "f61bd224e9a072f2476f1c23807b350b5ffcef9ef569c43ce175b776367f8263"
+      "sha256": "982e86dfc954b6709fb81aa3ed5e11428e854b8f4deebef7495888bf6dafa2f7"
     },
     {
       "path": "tests/workflows.test.mjs",
-      "sha256": "7d6aad4f05f00c8a7271f381331961aa1697d57beab0fd27bb1328262354b78a"
+      "sha256": "0e7e71d9a9b6e801f1e4c875ddc07e08897eb7486934d7bf6ea31107da20a15b"
     },
     {
       "path": "THIRD_PARTY_NOTICES.txt",
@@ -856,15 +860,15 @@
     },
     {
       "path": "viewer/app.mjs",
-      "sha256": "eff46de2a6aef648137a5a6a457eee805f26fe945a89241e47f62f5af94e19ab"
+      "sha256": "657da71f927beb83c4bd03a374e1ccac5b6c9045b34896702c0258101afbf5ce"
     },
     {
       "path": "viewer/assembly.mjs",
-      "sha256": "8cc296bf5d33844b4f9301d07387ce61afce7673a24e98357ad0ce03291a04cf"
+      "sha256": "92eb4b466436debcf9e1a1e43817212614e3fc56c8d071a3a43bd3a67c8a993b"
     },
     {
       "path": "viewer/cloning-design.mjs",
-      "sha256": "250cb3ef2f1ab973725717ab88d02474e8a4f6b611c8d0bb72a61db6cb82648a"
+      "sha256": "f78f89ece3c7e252e6bc560dbd02482b20e8f2ab9cb6b083ae79dd76b4c0e364"
     },
     {
       "path": "viewer/cloning-draft.mjs",
@@ -876,11 +880,11 @@
     },
     {
       "path": "viewer/codon-optimization.mjs",
-      "sha256": "18dfbfd9044b029a562bf976b2b521294eb71d9644449e828efbe9f0bd9400ad"
+      "sha256": "a956cd48feb6ae8c0bcf11bdead215436d6a362c16c05de559d0ed08ee37cb81"
     },
     {
       "path": "viewer/codon-ui.mjs",
-      "sha256": "20cdee1502b09bd3693477bb60edf281485f0c110c21a0e2a2e89693c6b9c1c9"
+      "sha256": "02c7d9fe321a598ad1a6100b77a9ba285bbc459da166f181eed93d8e44666779"
     },
     {
       "path": "viewer/codon-usage.mjs",
@@ -904,7 +908,7 @@
     },
     {
       "path": "viewer/desktop.css",
-      "sha256": "b37461eb8529069d5bce5c67a24a0635c58bd3de5b695dc50d18e73a4ca393d4"
+      "sha256": "ee03e81314c2e7e7ea142b975a8475a122700c12137bcf26c389cbccebf30215"
     },
     {
       "path": "viewer/dna-ends.mjs",
@@ -944,7 +948,7 @@
     },
     {
       "path": "viewer/help-content.mjs",
-      "sha256": "c6b0c592bee8eeb3f7e8a6038e84d967fb1c2cb5a4ac1295f1927b923901d03c"
+      "sha256": "61052fa2cc569937f1e6b37a47b72d9adbc67aad7eae84a69400f533bc549df3"
     },
     {
       "path": "viewer/help-markdown.mjs",
@@ -956,7 +960,7 @@
     },
     {
       "path": "viewer/index.html",
-      "sha256": "ac1b15f83c7bf305ac224012f78e2d0cabe35acdea2c26c4bc665df88e567b7a"
+      "sha256": "21a45cefe3621a55d5d16d4f96b4d02de715bcf48fb37f6e52b3b7dff46d94da"
     },
     {
       "path": "viewer/library.mjs",
@@ -992,7 +996,7 @@
     },
     {
       "path": "viewer/platform.mjs",
-      "sha256": "656491c27c44ac918fe74dea5fc11676ef5ba194e3b70504026f14b9a254d360"
+      "sha256": "6e22aaccd2db5b421018e93cb9d0018083cde26d2ee6daa56d85031247150702"
     },
     {
       "path": "viewer/primer-alignment.mjs",
@@ -1040,7 +1044,7 @@
     },
     {
       "path": "viewer/sequence-display.mjs",
-      "sha256": "d119bb70e33333735d1adeba6ddd51fdf204160308c2e924cbc765fc8230e8b3"
+      "sha256": "9d5182df672331998c8f281345f75f4e92d9e6ad1cc335f8bddb462b2812bea5"
     },
     {
       "path": "viewer/sequence-editing.mjs",
@@ -1080,7 +1084,7 @@
     },
     {
       "path": "viewer/workbench-ui.mjs",
-      "sha256": "74586a786519cac15f78d8a987b06d2add4e67f8a271610d8948bbbb76cca1e4"
+      "sha256": "3751eb4b0a6feae469db4d93fc6aeeeb4ae887ebb9d3a5daaa21cc7f1255f4bb"
     },
     {
       "path": "viewer/workflow-common.mjs",

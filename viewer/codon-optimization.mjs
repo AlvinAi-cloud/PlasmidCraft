@@ -3,10 +3,12 @@ import { CODON_USAGE } from "./codon-usage.mjs";
 import { translateDna, translateCds } from "./protein.mjs";
 import {
   featureSequence,
+  findMatches,
   reverseComplement,
   stats,
   normalizeSequence,
 } from "./core.mjs";
+import { findEnzyme } from "./enzyme-catalog.mjs";
 import { normalizeProtein } from "./protein-documents.mjs";
 import { csvRows } from "./workflow-common.mjs";
 export { CODON_USAGE };
@@ -150,6 +152,100 @@ function metrics(sequence, model) {
     : 1;
   return { hosts, combined, gc: stats(sequence).gc };
 }
+function enzymeConstraints(names = []) {
+  const enzymes = [...new Set(names.map((name) => {
+    const enzyme = findEnzyme(name);
+    if (!enzyme) throw new Error(`Unknown restriction enzyme “${name}”. Choose a name from the enzyme catalog.`);
+    return enzyme.name;
+  }))].map(findEnzyme);
+  const motifs = [...new Set(enzymes.flatMap(({ recognition }) =>
+    [recognition, reverseComplement(recognition)]))];
+  return { enzymes, motifs };
+}
+
+// Each state records which motif prefixes match the current suffix. Wildcard
+// spacers share a state instead of multiplying it for every possible spacer.
+function constrainedCodons(choices, motifs, left, right) {
+  const bases = { R: "AG", Y: "CT", S: "CG", W: "AT", K: "GT", M: "AC",
+    B: "CGT", D: "AGT", H: "ACT", V: "ACG", N: "ACGT" };
+  const prefixes = [];
+  const starts = motifs.map((motif) => {
+    const start = prefixes.length;
+    for (const [index, base] of [...motif].entries()) {
+      prefixes.push({
+        bases: bases[base] || base,
+        complete: index === motif.length - 1 ? motif.length : 0,
+      });
+    }
+    return start;
+  });
+  const transitions = new Map();
+  const extend = (state, base) => {
+    const key = state + ":" + base;
+    if (!transitions.has(key)) {
+      const active = state ? state.split(",").map(Number) : [];
+      const next = [];
+      const matches = [];
+      for (const index of [...starts, ...active]) {
+        const prefix = prefixes[index];
+        if (!prefix.bases.includes(base)) continue;
+        if (prefix.complete) matches.push(prefix.complete);
+        else next.push(index + 1);
+      }
+      next.sort((a, b) => a - b);
+      transitions.set(key, { state: next.join(","), matches });
+    }
+    return transitions.get(key);
+  };
+  let initial = "";
+  for (const base of left) initial = extend(initial, base).state;
+  let states = new Map([[initial, { score: 0, previous: null }]]);
+  let retained = 0;
+  for (const [index, codonChoices] of choices.entries()) {
+    const next = new Map();
+    for (const [key, previous] of states) {
+      for (const { codon, score } of codonChoices) {
+        let state = key;
+        let blocked = false;
+        for (const base of codon) {
+          const transition = extend(state, base);
+          if (transition.matches.length) {
+            blocked = true;
+            break;
+          }
+          state = transition.state;
+        }
+        if (blocked) continue;
+        const total = previous.score + score;
+        if (!next.has(state) || total > next.get(state).score)
+          next.set(state, { codon, previous, score: total });
+      }
+    }
+    if (!next.size)
+      throw new Error(`No synonymous design avoids the selected restriction sites through codon ${index + 1}.`);
+    retained += next.size;
+    if (retained > 2_000_000)
+      throw new Error("This enzyme list and protein exceed the optimization search limit. Try fewer enzymes.");
+    states = next;
+  }
+  let best;
+  for (const [key, candidate] of states) {
+    let state = key;
+    const blocked = [...right].some((base, i) => {
+      const transition = extend(state, base);
+      state = transition.state;
+      return transition.matches.some((length) => length > i + 1);
+    });
+    if (!blocked && (!best || candidate.score > best.score)) best = candidate;
+  }
+  if (!best) throw new Error("No synonymous design avoids the selected sites at the coding boundary.");
+  const output = [];
+  while (best.previous) {
+    output.push(best.codon);
+    best = best.previous;
+  }
+  return output.reverse();
+}
 export function optimizeProtein(protein, options = {}) {
   const full = normalizeProtein(protein),
     terminalStop = full.endsWith("*"),
@@ -167,39 +263,26 @@ export function optimizeProtein(protein, options = {}) {
     throw new Error(
       "The original coding DNA must contain one unambiguous codon per residue.",
     );
-  let changedCodons = 0;
-  const output = [];
-  for (let i = 0; i < full.length; i++) {
-    const choices = synonyms[full[i]],
-      ranked = choices
-        .slice()
-        .sort(
-          (a, b) => model.scores[b] - model.scores[a] || a.localeCompare(b),
-        ),
-      best = ranked[0],
-      previous = original?.slice(i * 3, i * 3 + 3);
-    if (!Number.isFinite(model.scores[best]))
-      throw new Error(
-        `No observed synonymous codon supports both hosts for residue ${i + 1}.`,
-      );
-    const keep =
-      previous &&
-      amino[previous] === full[i] &&
-      Math.abs(model.scores[previous] - model.scores[best]) < 1e-12;
-    const chosen = keep ? previous : best;
-    output.push(chosen);
-    if (previous && previous !== chosen) changedCodons++;
-  }
-  if (!terminalStop && options.addStop) {
-    const best = synonyms["*"]
-      .slice()
-      .sort(
-        (a, b) => model.scores[b] - model.scores[a] || a.localeCompare(b),
-      )[0];
-    if (!Number.isFinite(model.scores[best]))
-      throw new Error("No stop codon supports both hosts.");
-    output.push(best);
-  }
+  const { enzymes, motifs } = enzymeConstraints(options.avoidEnzymes);
+  const residues = !terminalStop && options.addStop ? full + "*" : full;
+  const choices = [...residues].map((residue, i) => {
+    const previous = original?.slice(i * 3, i * 3 + 3);
+    const ranked = synonyms[residue]
+      .filter((codon) => Number.isFinite(model.scores[codon]))
+      .map((codon) => ({ codon, score: model.scores[codon] }))
+      .sort((a, b) => b.score - a.score ||
+        Number(b.codon === previous) - Number(a.codon === previous) ||
+        a.codon.localeCompare(b.codon));
+    if (!ranked.length)
+      throw new Error(`No observed synonymous codon supports both hosts for residue ${i + 1}.`);
+    return ranked;
+  });
+  const output = motifs.length
+    ? constrainedCodons(choices, motifs, options.leftContext || "", options.rightContext || "")
+    : choices.map(([best]) => best.codon);
+  const changedCodons = original
+    ? output.filter((codon, i) => i * 3 < original.length && codon !== original.slice(i * 3, i * 3 + 3)).length
+    : 0;
   const dna = output.join("");
   if (translateDna(dna).replace(/\*$/, "") !== sequence)
     throw new Error("Internal protein-preservation check failed.");
@@ -212,10 +295,12 @@ export function optimizeProtein(protein, options = {}) {
     after: metrics(dna, model),
     hosts: model.hosts.map(({ counts, ...h }) => h),
     usageTables: structuredClone(model.hosts),
-    method:
-      "Exact maximum weighted geometric mean of within-amino-acid relative codon counts. Stop is selected separately and excluded from scores.",
+    avoidedEnzymes: enzymes.map(({ name }) => name),
+    method: motifs.length
+      ? "Synonymous optimization with selected restriction motifs excluded on both strands."
+      : "Exact maximum weighted geometric mean of within-amino-acid relative codon counts. Stop is selected separately and excluded from scores.",
     warnings: [
-      "Codon-usage scores are not predictions of expression yield. This objective does not optimize RNA folding, repeats, splice signals, regulatory motifs or restriction sites.",
+      "Codon-usage scores are not predictions of expression yield. This objective does not optimize RNA folding, repeats, splice signals, or regulatory motifs.",
     ],
   };
 }
@@ -279,7 +364,7 @@ function provenance(result) {
       )
       .join(" | ") +
     ". " +
-    result.method
+    result.method + (result.avoidedEnzymes.length ? " Avoided enzymes: " + result.avoidedEnzymes.join(", ") + "." : "")
   );
 }
 export function optimizeCds(source, feature, options = {}) {
@@ -302,9 +387,24 @@ export function optimizeCds(source, feature, options = {}) {
     throw new Error(
       "Resolve ambiguous coding DNA or internal stops before optimization.",
     );
+  const { motifs } = enzymeConstraints(options.avoidEnzymes);
+  const circular = source.topology === "circular";
+  const width = motifs.length ? Math.max(...motifs.map((motif) => motif.length)) - 1 : 0;
+  let leftContext = dna.slice(0, phase);
+  let rightContext = dna.slice(stop);
+  if (width && feature.segments.length === 1) {
+    const { start, end } = feature.segments[0];
+    const flank = Math.min(width, source.sequence.length - (end - start));
+    const doubled = circular ? source.sequence + source.sequence : source.sequence;
+    const boundary = circular ? source.sequence.length + start : start;
+    const before = doubled.slice(Math.max(0, boundary - flank), boundary);
+    const after = doubled.slice(end, end + flank);
+    leftContext = (feature.strand === -1 ? reverseComplement(after) : before) + leftContext;
+    rightContext += feature.strand === -1 ? reverseComplement(before) : after;
+  }
   const result = optimizeProtein(
     translated.protein + (translated.terminalStop ? "*" : ""),
-    { ...options, original, addStop: false },
+    { ...options, original, addStop: false, leftContext, rightContext },
   );
   const changed = dna.slice(0, phase) + result.sequence + dna.slice(stop),
     forward = feature.strand === -1 ? reverseComplement(changed) : changed;
@@ -341,6 +441,14 @@ export function optimizeCds(source, feature, options = {}) {
     comments: [...(source.comments || []), provenance(result)],
     originFormat: source.originFormat || source.sourceFormat || "PlasmidCraft",
   };
+  // Verify genomic boundaries, including joined segments and circular wraps.
+  for (const motif of motifs) {
+    const hits = findMatches(record.sequence, motif, { circular, certain: true, limit: Infinity });
+    if (hits.some(({ start }) => feature.segments.some((segment) =>
+      Array.from({ length: motif.length }, (_, i) => (start + i) % record.sequence.length)
+        .some((position) => position >= segment.start && position < segment.end))))
+      throw new Error("The design retains a selected restriction site at a genomic CDS boundary. No changes were applied.");
+  }
   const changedPositions = new Set(mutations.map((m) => m.position)),
     prefix = new Uint32Array(source.sequence.length + 1);
   for (const m of mutations) prefix[m.position + 1] = 1;

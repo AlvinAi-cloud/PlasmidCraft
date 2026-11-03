@@ -222,6 +222,8 @@ export function createPlatform(host = globalThis) {
     setTitle,
     install,
     closeWindow,
+    checkForUpdate: () => aiInvoke("check_for_update"),
+    openUpdateDownload: (version) => aiInvoke("open_update_download", { version }),
     blastSubmit: (query) => aiInvoke("blast_submit", { query }),
     blastOpenResults: (rid) => aiInvoke("blast_open_results", { rid }),
     aiConnect: (connection, { remember = true, model = "" } = {}) =>

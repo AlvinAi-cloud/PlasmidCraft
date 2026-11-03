@@ -507,6 +507,25 @@ try {
   await page.locator("#undo-button").click();
   assert.equal((await saved()).alignments.length, 1);
   checks++;
+  const digestVectorId = await load(rec("Restriction-cut overlap vector", "GAATTC" + coreA + ovA, "circular"));
+  const overlapPcrId = await load(rec("PCR overlap insert", ovA + "G" + coreB));
+  await command("assembly-workbench");
+  await page.locator("#asm-method").selectOption("overlap");
+  await page.locator("#asm-source").selectOption(digestVectorId);
+  await page.locator("#asm-enzyme1").selectOption("EcoRI");
+  await analyze("assembly-prepare");
+  await click("assembly-add", page.locator("#assembly-prepared tbody tr").nth(0));
+  await page.locator("#asm-source").selectOption(overlapPcrId);
+  await page.locator("#asm-enzyme1").selectOption("");
+  await analyze("assembly-prepare");
+  await click("assembly-add", page.locator("#assembly-prepared tbody tr").nth(1));
+  await page.locator("#asm-circular").uncheck();
+  await page.locator("#asm-min-overlap").fill("17");
+  await page.locator("#asm-max-overlap").fill("17");
+  await analyze("assembly-preview");
+  await click("assembly-create");
+  assert.equal((await saved()).sequence, "C" + coreA + ovA + "G" + coreB);
+  checks++;
   assert.deepEqual(errors, []);
   checks++;
   console.log(

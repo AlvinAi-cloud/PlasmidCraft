@@ -1064,11 +1064,19 @@ function mapEnzymeOrder(a, b) {
     a.name.localeCompare(b.name)
   );
 }
-function currentMapEnzymes(doc) {
-  return mapEnzymeSites(restrictionSites(doc).sort(mapEnzymeOrder), {
+let enzymeCache;
+function documentEnzymeSites(doc) {
+  if (enzymeCache?.sequence !== doc.sequence || enzymeCache.topology !== doc.topology)
+    enzymeCache = { sequence: doc.sequence, topology: doc.topology, results: restrictionSites(doc) };
+  return enzymeCache.results;
+}
+function currentMapEnzymes(doc, siteLimit) {
+  if (!state.showEnzymes) return { sites: [], total: 0, omitted: 0 };
+  return mapEnzymeSites(documentEnzymeSites(doc).slice().sort(mapEnzymeOrder), {
     visible: state.showEnzymes,
     selectedOnly: state.mapSelectedEnzymesOnly,
     selected: state.mapEnzymes,
+    siteLimit,
   });
 }
 function renderMap(doc) {
@@ -1183,6 +1191,16 @@ function renderSequence(doc) {
   const frames = FRAME_SETS[state.sequenceFrames] || [];
   const group = state.sequenceGroup;
   const rowBases = fittedSequenceLineLength();
+  const enzymeRows = new Map();
+  for (const { enzyme, site } of currentMapEnzymes(doc, Infinity).sites) {
+    const position = Math.min(doc.sequence.length - 1, site.cut);
+    const row = Math.floor(position / rowBases);
+    if (!enzymeRows.has(row)) enzymeRows.set(row, new Map());
+    const cuts = enzymeRows.get(row);
+    if (!cuts.has(position)) cuts.set(position, []);
+    cuts.get(position).push({ name: enzyme.name, cut: site.cut });
+  }
+
   const options = {
     group,
     format: state.proteinLetterFormat,
@@ -1198,6 +1216,7 @@ function renderSequence(doc) {
     frames,
     complement: state.complement,
     editing: state.editBases,
+    enzymeRows,
     rowBases,
   });
   const renderRows = (start, end) => {
@@ -1256,6 +1275,15 @@ function renderSequence(doc) {
           sequence.length,
           group,
         );
+      const cuts = enzymeRows.get(offset / rowBases);
+      const enzymeLabels = new Map();
+      for (const [position, sites] of cuts || []) {
+        const bin = Math.floor((position - offset) / 10) * 10;
+        if (!enzymeLabels.has(bin)) enzymeLabels.set(bin, []);
+        enzymeLabels.get(bin).push(...sites);
+      }
+      const enzymeTrack = cuts ? `<div class="sequence-ruler sequence-enzyme-track" aria-label="Restriction sites">${[...enzymeLabels].map(([position, sites]) =>
+        `<span style="--pos:${position};--groups:${Math.floor(position / group)}" title="${e(sites.map(({ name, cut }) => name + " at bond " + cut).join(", "))}">${e(sites[0].name)}${sites.length > 1 ? " +" + (sites.length - 1) : ""}</span>`).join("")}</div>` : "";
       const dna = [...sequence]
         .map((base, i) => {
           const pos = offset + i,
@@ -1267,7 +1295,7 @@ function renderSequence(doc) {
               ? pos >= m.start && pos < m.end
               : pos >= m.start || pos < m.end,
           );
-          return `<span data-position="${pos}" data-base="${base}" class="base ${state.editBases && state.caret === pos ? "sequence-caret" : ""} ${isSelected(pos) ? "selected" : ""} ${hit ? "search-hit" : ""} ${feature && (feature.type === "primer_bind" ? state.showPrimers : state.showFeatures) ? "annotated" : ""} ${/[ACGT]/.test(base) ? "" : "ambiguous"}" style="--feature-color:${safeColor(feature?.color)}" title="Base ${number(pos + 1)}${feature ? " · " + e(feature.name) : ""}">${base}</span>`;
+          return `<span data-position="${pos}" data-base="${base}" class="base ${cuts?.has(pos) ? "restriction-cut" : ""} ${state.editBases && state.caret === pos ? "sequence-caret" : ""} ${isSelected(pos) ? "selected" : ""} ${hit ? "search-hit" : ""} ${feature && (feature.type === "primer_bind" ? state.showPrimers : state.showFeatures) ? "annotated" : ""} ${/[ACGT]/.test(base) ? "" : "ambiguous"}" style="--feature-color:${safeColor(feature?.color)}" title="Base ${number(pos + 1)}${feature ? " · " + e(feature.name) : ""}${cuts?.has(pos) ? " · " + e(cuts.get(pos).map(({ name, cut }) => name + " at bond " + cut).join(", ")) : ""}">${base}</span>`;
         })
         .join("");
       const ruler = Array.from(
@@ -1277,7 +1305,7 @@ function renderSequence(doc) {
           return `<span style="--pos:${pos};--groups:${i}">${number(offset + pos + 1)}</span>`;
         },
       ).join("");
-      rows += `<div class="sequence-row" data-sequence-row="${offset / rowBases}" data-group="${group}" style="height:${offsets[offset / rowBases + 1] - offsets[offset / rowBases]}px;--row-groups:${rowBases / group - 1};--row-bases:${rowBases}">${annotation(false)}${protein(false)}${reading(false)}${primer(false)}<div class="sequence-track reference-track"><span class="row-coordinate">${number(offset + 1)} <small>5′</small></span><div class="bases">${dna}</div><span class="strand-end">3′</span></div><div class="sequence-ruler">${ruler}</div>${state.complement ? `<div class="sequence-track complement-track"><span class="row-coordinate">3′</span><div class="bases">${[...complement(sequence)].map((base, i) => `<span data-complement-position="${offset + i}" class="base ${isSelected(offset + i) ? "selected" : ""}">${base}</span>`).join("")}</div><span class="strand-end">5′</span></div>` : ""}${primer(true)}${reading(true)}${protein(true)}${annotation(true)}${state.editBases && offset + sequence.length === doc.sequence.length ? `<span class="sequence-end-caret" aria-label="Cursor at sequence end">${state.caret === doc.sequence.length ? "│" : ""}</span>` : ""}</div>`;
+      rows += `<div class="sequence-row" data-sequence-row="${offset / rowBases}" data-group="${group}" style="height:${offsets[offset / rowBases + 1] - offsets[offset / rowBases]}px;--row-groups:${rowBases / group - 1};--row-bases:${rowBases}">${enzymeTrack}${annotation(false)}${protein(false)}${reading(false)}${primer(false)}<div class="sequence-track reference-track"><span class="row-coordinate">${number(offset + 1)} <small>5′</small></span><div class="bases">${dna}</div><span class="strand-end">3′</span></div><div class="sequence-ruler">${ruler}</div>${state.complement ? `<div class="sequence-track complement-track"><span class="row-coordinate">3′</span><div class="bases">${[...complement(sequence)].map((base, i) => `<span data-complement-position="${offset + i}" class="base ${isSelected(offset + i) ? "selected" : ""}">${base}</span>`).join("")}</div><span class="strand-end">5′</span></div>` : ""}${primer(true)}${reading(true)}${protein(true)}${annotation(true)}${state.editBases && offset + sequence.length === doc.sequence.length ? `<span class="sequence-end-caret" aria-label="Cursor at sequence end">${state.caret === doc.sequence.length ? "│" : ""}</span>` : ""}</div>`;
     }
     return rows;
   };
@@ -1306,7 +1334,7 @@ function renderSequence(doc) {
       `${number(doc.sequence.length)} bases · continuous sequence with aligned primer and translation tracks`,
       `<button class="button" data-command="create-selection-primer" ${state.selection ? "" : "disabled"}>Create primer from selection…</button><button class="button" data-command="design-primers">Primer design…</button><button class="button" data-action="annotate">${icon("plus")}Add annotation</button>`,
     ) +
-    `<div class="sequence-controls"><label class="check-label"><input type="checkbox" data-layer="complement" ${state.complement ? "checked" : ""}>Complement</label><label class="check-label"><input type="checkbox" id="inline-proteins" ${state.inlineProteins ? "checked" : ""}>CDS proteins</label><label>Reading frames<select id="sequence-frames">${frameOptions.map(([value, label]) => `<option value="${value}" ${state.sequenceFrames === value ? "selected" : ""}>${label}</option>`).join("")}</select></label><label>Frame genetic code<select id="sequence-frame-code" ${frames.length ? "" : "disabled"}>${[
+    `<div class="sequence-controls"><label class="check-label"><input type="checkbox" data-layer="showPrimers" ${state.showPrimers ? "checked" : ""}>Primers</label><label class="check-label"><input type="checkbox" data-layer="showEnzymes" ${state.showEnzymes ? "checked" : ""}>Enzymes</label><label class="check-label"><input type="checkbox" data-layer="complement" ${state.complement ? "checked" : ""}>Complement</label><label class="check-label"><input type="checkbox" id="inline-proteins" ${state.inlineProteins ? "checked" : ""}>CDS proteins</label><label>Reading frames<select id="sequence-frames">${frameOptions.map(([value, label]) => `<option value="${value}" ${state.sequenceFrames === value ? "selected" : ""}>${label}</option>`).join("")}</select></label><label>Frame genetic code<select id="sequence-frame-code" ${frames.length ? "" : "disabled"}>${[
       [1, "Standard (1)"],
       [2, "Vertebrate mitochondrial (2)"],
       [11, "Bacterial / plastid (11)"],
@@ -1395,7 +1423,7 @@ function renderFeatures(doc) {
   );
 }
 function renderEnzymes(doc) {
-  const results = restrictionSites(doc),
+  const results = documentEnzymeSites(doc),
     shown = results.filter(
       (r) =>
         [r.name, ...r.aliases, r.recognition]
@@ -1438,7 +1466,7 @@ function renderEnzymes(doc) {
       )
       .join(
         "",
-      )}</select></label><label class="pill-toggle"><input type="checkbox" id="unique-only" ${state.uniqueOnly ? "checked" : ""}>Single cutters only</label></div><div class="wf-actions"><button class="button" data-action="map-common-enzymes">Select common for map</button><button class="button" data-action="map-clear-enzymes">Clear map selection</button><span class="analysis-note">${state.mapEnzymes.size} enzymes selected for map display</span></div>${state.enzymeClass === "common" ? `<p class="analysis-note" id="common-enzyme-note">${COMMON_ENZYME_NAMES.length} common cloning enzymes, in the same priority order used by the default map. Vendor, search and single-cutter filters also apply.</p>` : ""}<div class="data-card"><table class="data-table"><thead><tr><th>Map</th><th>Digest</th><th>Enzyme</th><th>Recognition site</th><th>Sites</th><th>Cut positions</th></tr></thead><tbody>${shown.map((r) => `<tr><td><input type="checkbox" data-map-enzyme="${r.name}" aria-label="Show ${r.name} on map" ${state.mapEnzymes.has(r.name) ? "checked" : ""} ${r.digestible ? "" : "disabled"}></td><td><input type="checkbox" data-digest="${r.name}" aria-label="Include ${r.name} in digest" ${state.digest.has(r.name) ? "checked" : ""} ${r.digestible ? "" : "disabled"}></td><td>${e(r.name)}${r.goldenGate ? ' <span class="type-pill">Golden Gate</span>' : ""}<small class="muted" style="display:block">${e(r.vendors.join(" · "))}</small>${r.aliases.length ? `<small class="muted" style="display:block">${e(r.aliases.join(", "))}</small>` : ""}</td><td class="mono">${r.recognition}</td><td>${r.sites.length}</td><td>${r.digestible ? r.sites.map((s, i) => `<button class="text-button" data-cut-enzyme="${r.name}" data-cut-index="${i}" style="display:inline-flex">${number(s.cut)}${s.strand === -1 ? " ←" : ""}</button>`).join("") || '<span class="muted">—</span>' : `<span class="muted">${e(r.limitation)}</span>`}</td></tr>`).join("")}</tbody></table></div><p class="analysis-note">Map checkboxes choose a custom set; none are selected initially. The default map shows up to 10 single cutters automatically. Digest checkboxes choose a separate combined-digest prediction. Group, vendor, search and single-cutter filters do not change either selection.</p><div class="digest-card"><h3>${chosen.length ? `Predicted digest · ${chosen.map((r) => r.name).join(" + ")}` : "Select enzymes to predict fragment sizes"}</h3><div class="fragment-chips">${fragments.map((f) => `<span class="fragment-chip">${number(f.length)} bp${f.uncut ? " · uncut" : ""}</span>`).join("")}</div></div><p class="analysis-note">Golden Gate identifies supported 3/4-base 5′ Type IIS end designs, not a universal reaction protocol; AarI/PaqCI require activator. Special enzymes show potential recognition matches only. Catalog: vendor tables checked 17 October 2026. Ideal complete digest; methylation, enzyme efficiency, and star activity are not modeled. Coordinates identify the bond after the numbered base (0 is before base 1). Sites that depend on resolving an ambiguous base are excluded. Fragment sizes use reference-strand cut positions.</p>`
+      )}</select></label><label class="pill-toggle"><input type="checkbox" id="unique-only" ${state.uniqueOnly ? "checked" : ""}>Single cutters only</label></div><div class="wf-actions"><button class="button" data-action="map-common-enzymes">Select common for map</button><button class="button" data-action="map-select-table" ${shown.some((row) => row.digestible) ? "" : "disabled"}>Select all in the table</button><button class="button" data-action="map-clear-enzymes">Clear map selection</button><span class="analysis-note">${state.mapEnzymes.size} enzymes selected for map display</span></div>${state.enzymeClass === "common" ? `<p class="analysis-note" id="common-enzyme-note">${COMMON_ENZYME_NAMES.length} common cloning enzymes, in the same priority order used by the default map. Vendor, search and single-cutter filters also apply.</p>` : ""}<div class="data-card"><table class="data-table"><thead><tr><th>Map</th><th>Digest</th><th>Enzyme</th><th>Recognition site</th><th>Sites</th><th>Cut positions</th></tr></thead><tbody>${shown.map((r) => `<tr><td><input type="checkbox" data-map-enzyme="${r.name}" aria-label="Show ${r.name} on map" ${state.mapEnzymes.has(r.name) ? "checked" : ""} ${r.digestible ? "" : "disabled"}></td><td><input type="checkbox" data-digest="${r.name}" aria-label="Include ${r.name} in digest" ${state.digest.has(r.name) ? "checked" : ""} ${r.digestible ? "" : "disabled"}></td><td>${e(r.name)}${r.goldenGate ? ' <span class="type-pill">Golden Gate</span>' : ""}<small class="muted" style="display:block">${e(r.vendors.join(" · "))}</small>${r.aliases.length ? `<small class="muted" style="display:block">${e(r.aliases.join(", "))}</small>` : ""}</td><td class="mono">${r.recognition}</td><td>${r.sites.length}</td><td>${r.digestible ? r.sites.map((s, i) => `<button class="text-button" data-cut-enzyme="${r.name}" data-cut-index="${i}" style="display:inline-flex">${number(s.cut)}${s.strand === -1 ? " ←" : ""}</button>`).join("") || '<span class="muted">—</span>' : `<span class="muted">${e(r.limitation)}</span>`}</td></tr>`).join("")}</tbody></table></div><p class="analysis-note">Map checkboxes choose a custom set; none are selected initially. The default map shows up to 10 single cutters automatically. Digest checkboxes choose a separate combined-digest prediction. Group, vendor, search and single-cutter filters do not change either selection.</p><div class="digest-card"><h3>${chosen.length ? `Predicted digest · ${chosen.map((r) => r.name).join(" + ")}` : "Select enzymes to predict fragment sizes"}</h3><div class="fragment-chips">${fragments.map((f) => `<span class="fragment-chip">${number(f.length)} bp${f.uncut ? " · uncut" : ""}</span>`).join("")}</div></div><p class="analysis-note">Golden Gate identifies supported 3/4-base 5′ Type IIS end designs, not a universal reaction protocol; AarI/PaqCI require activator. Special enzymes show potential recognition matches only. Catalog: vendor tables checked 17 October 2026. Ideal complete digest; methylation, enzyme efficiency, and star activity are not modeled. Coordinates identify the bond after the numbered base (0 is before base 1). Sites that depend on resolving an ambiguous base are excluded. Fragment sizes use reference-strand cut positions.</p>`
   );
 }
 function renderTranslation(doc) {
@@ -1964,6 +1992,33 @@ function modal(
   dialog.dataset.documentId = active()?.id || "";
   showFloatingDialog(dialog);
 }
+async function checkForUpdates() {
+  if (!platform.desktop) {
+    toast("Update checks are available in the desktop app.");
+    return;
+  }
+  modal("Check for Updates", '<p id="update-status" role="status">Checking GitHub…</p>');
+  const status = $("#update-status");
+  const dialog = $("#modal");
+  dialog.dataset.documentId = "";
+  try {
+    const update = await platform.checkForUpdate();
+    if (!status.isConnected || !dialog.open) return;
+    status.textContent = update
+      ? `PlasmidCraft ${update.version}${update.prerelease ? " (pre-release)" : ""} is available. Download the installer from GitHub and run it to update.`
+      : "GitHub has no newer published installer for this platform.";
+    if (update) {
+      const button = document.createElement("button");
+      button.className = "button primary";
+      button.textContent = "Download installer";
+      button.addEventListener("click", () =>
+        platform.openUpdateDownload(update.version).catch((error) => toast(String(error), true)));
+      status.after(button);
+    }
+  } catch (error) {
+    if (status.isConnected) status.textContent = error.message || String(error);
+  }
+}
 function goToModal() {
   const doc = active();
   if (!doc) return;
@@ -2470,6 +2525,7 @@ function runCommand(action) {
       .catch((error) => toast(error.message || String(error), true));
   else if (action === "paste") $("#paste-sequence").click();
   else if (action === "paste-protein") codonUI.action("paste");
+  else if (action === "check-updates") checkForUpdates();
   else if (action === "help") help();
   else if (action.startsWith("help-guide-")) helpUI.show(action.slice(11));
   else if (action === "example") loadExample();
@@ -2849,7 +2905,12 @@ document.addEventListener("click", (event) => {
     $("#modal").close();
     return;
   }
-  if (action === "map-common-enzymes" || action === "map-clear-enzymes") {
+  if (action === "map-select-table") {
+    for (const box of document.querySelectorAll("[data-map-enzyme]:enabled"))
+      state.mapEnzymes.add(box.dataset.mapEnzyme);
+    state.mapSelectedEnzymesOnly = true;
+    renderMain();
+  } else if (action === "map-common-enzymes" || action === "map-clear-enzymes") {
     state.mapEnzymes = new Set(
       action === "map-common-enzymes" ? COMMON_ENZYME_NAMES : [],
     );
@@ -3580,7 +3641,7 @@ $("#help-button").addEventListener("click", help);
 $("#about-button").addEventListener("click", () =>
   modal(
     "PlasmidCraft",
-    `<p>PlasmidCraft is a desktop workspace for DNA and protein sequence analysis, annotation, and molecular cloning design.</p><p>Prepared by Huiwang Ai at the University of Virginia with ChatGPT Codex. Contact: <a href="mailto:huiwang.ai@virginia.edu">huiwang.ai@virginia.edu</a>.</p><p>Version 0.4.0 · Desktop app. Biology tools process files locally. Optional AI requests and NCBI BLAST submissions send only the context you review and choose to share.</p><p>Current features include maps, annotation libraries, primer design/PCR, Sanger alignment with trace evidence, restriction/overlap/Golden Gate assembly, and protein/ORF analysis. The default example is the supplied pET-21b(+) plasmid.</p>`,
+    `<p>PlasmidCraft is a desktop workspace for DNA and protein sequence analysis, annotation, and molecular cloning design.</p><p>Prepared by Huiwang Ai at the University of Virginia with ChatGPT Codex. Contact: <a href="mailto:huiwang.ai@virginia.edu">huiwang.ai@virginia.edu</a>.</p><p>Version 0.41.0 · Desktop app. Biology tools process files locally. Optional AI requests and NCBI BLAST submissions send only the context you review and choose to share.</p><p>Current features include maps, annotation libraries, primer design/PCR, Sanger alignment with trace evidence, restriction/overlap/Golden Gate assembly, and protein/ORF analysis. The default example is the supplied pET-21b(+) plasmid.</p>`,
   ),
 );
 let dragDepth = 0;
@@ -3664,7 +3725,7 @@ hydrateIcons();
 loadExample();
 if (platform.desktop) {
   $("#runtime-label").textContent = "Desktop app";
-  $("#version-label").textContent = "Desktop 0.4.0";
+  $("#version-label").textContent = "Desktop 0.41.0";
 }
 if (!/Mac|iPhone|iPad/.test(navigator.platform)) {
   for (const label of document.querySelectorAll("[data-shortcut]"))

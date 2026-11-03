@@ -33,7 +33,11 @@ For a protein of N sense residues, the host score is `exp(sum(log(r_h(c_i))) / N
 
 The objective separates across codons, so the engine chooses the exact maximum for this usage-only model. Ties prefer an original synonymous codon, otherwise a deterministic DNA order. Stops are chosen by the same host-weighted criterion but excluded from the reported sense-codon scores. An annotated alternative initiator can change to ATG while retaining the initial methionine. Single-host maximum scores often equal 1 by construction. A dual-host compromise need not maximize either host separately; inspect both scores.
 
-These scores are **CAI-style whole-table usage scores**, not a classical high-expression-reference CAI or predictions of protein yield. RNA folding, codon-pair preferences, tissue/cell-line effects, repeats, regulatory/splice motifs, restriction sites and DNA manufacturability are not constrained. The result may introduce unwanted sequence motifs; inspect it with the existing analysis tools. The software does not claim experimental optimality.
+These scores are **CAI-style whole-table usage scores**, not a classical high-expression-reference CAI or predictions of protein yield. RNA folding, codon-pair preferences, tissue/cell-line effects, repeats, regulatory/splice motifs and DNA manufacturability are not constrained. The result may introduce unwanted sequence motifs; inspect it with the existing analysis tools. The software does not claim experimental optimality.
+
+## Avoid restriction sites
+
+Enter comma-separated enzyme names in **Avoid restriction enzymes** in either coding DNA workflow. The optimizer considers synonymous codon combinations and excludes catalog recognition motifs on both strands, including degenerate motifs. For a contiguous CDS, it considers adjacent plasmid bases during the search. It also checks the final genomic sequence for sites touching the CDS, including joined segments and the circular origin. If the selected sites cannot be avoided by the design, the tool reports an error. Sites outside the CDS remain in place.
 
 ## Bundled usage data
 

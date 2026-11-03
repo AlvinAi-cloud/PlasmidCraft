@@ -219,6 +219,7 @@ export function sequenceDisplayOffsets(
     frames = [],
     complement = true,
     editing = false,
+    enzymeRows = new Map(),
     rowBases = 60,
   } = {},
 ) {
@@ -260,6 +261,7 @@ export function sequenceDisplayOffsets(
           r * rowBases,
           Math.min(rowBases, length - r * rowBases),
         ).length * 56;
+  for (const row of enzymeRows.keys()) heights[row] += 18;
   if (editing && n) heights[n - 1] += 22;
   const offsets = new Float64Array(n + 1);
   for (let r = 0; r < n; r++) offsets[r + 1] = offsets[r] + heights[r];

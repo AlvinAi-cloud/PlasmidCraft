@@ -355,3 +355,26 @@ test("BOM-prefixed protein FASTA is detected through ordinary Open", () => {
     "MPEPTIDE",
   );
 });
+
+test("restriction avoidance finds a synonymous alternative and checks genomic flanks on both strands", () => {
+  const table = {
+    ...CODON_USAGE[0], id: "site-biased",
+    counts: { ...CODON_USAGE[0].counts, GAA: 999999, TTC: 999999 },
+  };
+  const options = { host: table.id, tables: [table] };
+  assert.equal(optimizeProtein("EF", options).sequence, "GAATTC");
+  const avoided = optimizeProtein("EF", { ...options, avoidEnzymes: ["EcoRI"] });
+  assert.equal(translateDna(avoided.sequence), "EF");
+  assert.notEqual(avoided.sequence, "GAATTC");
+  for (const strand of [1, -1]) {
+    const coding = "ATGGAATTC";
+    const source = rec(strand === 1 ? coding : reverseComplement(coding));
+    const feature = cds([strand === 1 ? { start: 0, end: 6 } : { start: 3, end: 9 }], strand);
+    source.features = [feature];
+    const result = optimizeCds(source, feature, { ...options, avoidEnzymes: ["EcoRI"] });
+    assert.equal(translateCds(result.record, feature).protein, "ME");
+    assert.doesNotMatch(result.record.sequence, /GAATTC/);
+    assert.equal(source.sequence, strand === 1 ? coding : reverseComplement(coding));
+  }
+  assert.throws(() => optimizeProtein("M", { ...options, avoidEnzymes: ["NlaIII"], leftContext: "C" }), /No synonymous/);
+});

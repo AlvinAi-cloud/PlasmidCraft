@@ -1,3 +1,4 @@
+import { ENZYME_CATALOG } from "./enzyme-catalog.mjs";
 import { CODON_USAGE, parseCodonCsv } from "./codon-optimization.mjs";
 import {
   parseProteinFile,
@@ -33,6 +34,7 @@ export class CodonUI {
     this.dual = false;
     this.weight = 50;
     this.addStop = true;
+    this.avoidEnzymes = "";
     this.mode = "protein";
     this.preview = null;
     this.custom = [];
@@ -109,7 +111,7 @@ export class CodonUI {
       })
       .join(
         "",
-      )}<p>Custom CSV: Codon,Count, exactly all 64 codons (T or U), nonnegative values with observations for every amino acid and stop. Custom tables use the standard code.</p></details>${this.usageTable()}<div id="codon-error" class="modal-error" role="alert">${e(this.error)}</div><div id="codon-preview">${this.preview ? this.renderPreview() : ""}</div></div>`;
+      )}<p>Custom CSV: Codon,Count, exactly all 64 codons (T or U), nonnegative values with observations for every amino acid and stop. Custom tables use the standard code.</p></details><label for="codon-avoid-enzymes">Avoid restriction enzymes (optional)</label><input id="codon-avoid-enzymes" value="${e(this.avoidEnzymes)}" placeholder="EcoRI, BamHI, BsaI" spellcheck="false"><p class="analysis-note">Enter catalog names separated by commas. Both strands are checked. Existing sites elsewhere in a plasmid are kept.</p>${this.usageTable()}<div id="codon-error" class="modal-error" role="alert">${e(this.error)}</div><div id="codon-preview">${this.preview ? this.renderPreview() : ""}</div></div>`;
     this.api.modal(
       this.mode === "cds"
         ? "Optimize CDS codons"
@@ -129,7 +131,7 @@ export class CodonUI {
   renderPreview() {
     const r = this.preview.result,
       old = r.before;
-    return `<h3>Verified coding DNA preview</h3><div class="operation-counts"><span>DNA<strong>${r.sequence.length.toLocaleString()} bp</strong></span><span>Protein<strong>${r.protein.length.toLocaleString()} residues · preserved</strong></span><span>GC<strong>${r.after.gc.toFixed(1)}%</strong></span><span>Combined score<strong>${old ? old.combined.toFixed(3) + " → " : ""}${r.after.combined.toFixed(3)}</strong></span></div><table class="data-table" id="codon-scores"><thead><tr><th>Organism</th><th>Priority</th><th>Original score</th><th>Designed score</th></tr></thead><tbody>${r.after.hosts.map((h, i) => `<tr><td>${e(h.label)}</td><td>${(100 * h.weight).toFixed(0)}%</td><td>${old ? old.hosts[i].score.toFixed(3) : "—"}</td><td>${h.score.toFixed(3)}</td></tr>`).join("")}</tbody></table>${this.mode === "cds" ? `<p>${r.changedCodons} changed codons · ${r.changedBases} changed genomic bases · ${r.removedPrimerSites} primer binding sites invalidated. Overlapping CDS proteins were checked; other nucleotide-level functions need review.</p>` : `<p>${r.terminalStop ? "Terminal stop included." : "No terminal stop."} No start codon or methionine is silently added to an N-terminal fragment.</p>`}<label>Designed coding strand (5′→3′)</label><textarea id="codon-output" readonly spellcheck="false">${r.sequence}</textarea>${r.warnings.map((w) => `<p class="analysis-note">${e(w)}</p>`).join("")}<div class="wf-actions">${b(this.mode === "cds" ? "Create optimized plasmid copy" : "Create coding DNA document", "create")}${this.mode === "cds" ? b("Apply CDS changes to current document", "apply", r.changedBases ? "" : "disabled") : ""}${b("Export design report JSON", "report")}</div>`;
+    return `<h3>Verified coding DNA preview</h3><div class="operation-counts"><span>DNA<strong>${r.sequence.length.toLocaleString()} bp</strong></span><span>Protein<strong>${r.protein.length.toLocaleString()} residues · preserved</strong></span><span>GC<strong>${r.after.gc.toFixed(1)}%</strong></span><span>Combined score<strong>${old ? old.combined.toFixed(3) + " → " : ""}${r.after.combined.toFixed(3)}</strong></span></div><table class="data-table" id="codon-scores"><thead><tr><th>Organism</th><th>Priority</th><th>Original score</th><th>Designed score</th></tr></thead><tbody>${r.after.hosts.map((h, i) => `<tr><td>${e(h.label)}</td><td>${(100 * h.weight).toFixed(0)}%</td><td>${old ? old.hosts[i].score.toFixed(3) : "—"}</td><td>${h.score.toFixed(3)}</td></tr>`).join("")}</tbody></table>${this.mode === "cds" ? `<p>${r.changedCodons} changed codons · ${r.changedBases} changed genomic bases · ${r.removedPrimerSites} primer binding sites invalidated. Overlapping CDS proteins were checked; other nucleotide-level functions need review.</p>` : `<p>${r.terminalStop ? "Terminal stop included." : "No terminal stop."} No start codon or methionine is silently added to an N-terminal fragment.</p>`}${r.avoidedEnzymes.length ? `<p>Excluded sites: ${e(r.avoidedEnzymes.join(", "))}</p>` : ""}<label>Designed coding strand (5′→3′)</label><textarea id="codon-output" readonly spellcheck="false">${r.sequence}</textarea>${r.warnings.map((w) => `<p class="analysis-note">${e(w)}</p>`).join("")}<div class="wf-actions">${b(this.mode === "cds" ? "Create optimized plasmid copy" : "Create coding DNA document", "create")}${this.mode === "cds" ? b("Apply CDS changes to current document", "apply", r.changedBases ? "" : "disabled") : ""}${b("Export design report JSON", "report")}</div>`;
   }
   invalidate() {
     this.cancel();
@@ -147,6 +149,7 @@ export class CodonUI {
       "codon-weight": "weight",
       "codon-stop": "addStop",
       "codon-name": "name",
+      "codon-avoid-enzymes": "avoidEnzymes",
       "codon-protein": "current",
     };
     const key = map[target.id];
@@ -332,6 +335,12 @@ export class CodonUI {
           hostWeight: this.weight / 100,
           tables: this.tables,
           addStop: this.addStop,
+          avoidEnzymes: this.avoidEnzymes.split(/[,;\n]+/).map((entry) => {
+            const name = entry.trim();
+            const match = ENZYME_CATALOG.find((enzyme) =>
+              [enzyme.name, ...enzyme.aliases].some((alias) => alias.toLowerCase() === name.toLowerCase()));
+            return match?.name || name;
+          }).filter(Boolean),
           name: this.name.trim(),
         };
         if (!options.name) throw new Error("Name the output DNA document.");

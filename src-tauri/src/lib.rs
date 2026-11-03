@@ -5,6 +5,7 @@ mod blast;
 mod chatgpt;
 mod files;
 mod open_documents;
+mod updates;
 
 use tauri::{
     menu::{AboutMetadata, Menu, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder},
@@ -166,6 +167,7 @@ fn application_menu(app: &App) -> tauri::Result<Menu<tauri::Wry>> {
         .text("window-fullscreen", "Toggle Full Screen")
         .build()?;
     let help = SubmenuBuilder::new(app, "Help")
+        .text("check-updates", "Check for Updates…")
         .text("help", "Getting Started")
         .text("help-guide-getting-started", "User Guide and Search…")
         .text("help-guide-mutagenesis", "Mutagenic Primers")
@@ -203,6 +205,8 @@ pub fn run() {
         .manage(blast::BlastState::default())
         .invoke_handler(tauri::generate_handler![
             files::save_file_atomic,
+            updates::check_for_update,
+            updates::open_update_download,
             open_documents::take_open_documents,
             blast::blast_submit,
             blast::blast_open_results,

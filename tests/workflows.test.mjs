@@ -789,3 +789,16 @@ test("built-in tutorial records demonstrate each workflow and retain simulated t
     "circular",
   );
 });
+
+test("blunt ligation fills a recessed strand and trims a protruding 3′ strand", () => {
+  const [left] = digestForAssembly(record("AACCGGAATTCTTGCA"), ["EcoRI"]).fragments;
+  const [, right] = digestForAssembly(record("ATTCCTGCAGGCTAG"), ["PstI"]).fragments;
+  const fragments = [left.forward, right.forward];
+  assert.throws(() => ligateFragments(fragments, { circular: false }), /Incompatible DNA ends/);
+  const product = ligateFragments(fragments, { circular: false, bluntEnds: true });
+  assert.equal(product.record.sequence, "AACCGGAATTGGCTAG");
+  assert.equal(product.junctions[0].kind, "blunt");
+  assert.equal(product.endRepair, true);
+  assert.equal(left.forward.rightEnd.kind, "5prime");
+  assert.equal(right.forward.leftEnd.kind, "3prime");
+});

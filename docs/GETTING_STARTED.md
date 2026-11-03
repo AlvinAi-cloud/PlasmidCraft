@@ -48,6 +48,10 @@ External AI provides prompt preparation and pasted JSON proposal review. It does
 
 ## Get more help
 
+In **Sequence**, use the **Primers** and **Enzymes** checkboxes to show or hide the corresponding tracks. In **Enzymes**, **Select all in the table** adds the currently filtered enzymes to the map and sequence display set.
+
+Use **Help → Check for Updates…** to check GitHub for a newer installer for your platform. If one is available, open its download and run the installer to update.
+
 Choose **Help → User Guide and Search…** to search all bundled guides, browse topics and jump to sections. The guide window is movable and stays separate from editing dialogs. Links between bundled guides work offline. External reference URLs can be copied for use in a browser.
 
 ![Offline Help window](screenshots/0.36/help.png)

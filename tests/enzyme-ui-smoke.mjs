@@ -127,7 +127,12 @@ try {
           "AC".repeat(30),
         topology: "circular",
         features: [],
-        primers: [],
+        primers: [{
+          id: "test-primer",
+          name: "Test primer",
+          sequence: "AC".repeat(10),
+          sites: [{ segments: [{ start: 0, end: 20 }], strand: 1 }],
+        }],
       }),
     ),
   });
@@ -201,6 +206,23 @@ try {
       fullPage: true,
     });
   }
+  checks++;
+  await page.locator('[data-action="map-clear-enzymes"]').click();
+  await page.locator("#enzyme-filter").fill("EcoRI-HF");
+  await page.locator('[data-action="map-select-table"]').click();
+  await page.locator("#enzyme-filter").fill("");
+  assert.deepEqual(await page.locator("[data-map-enzyme]:checked").evaluateAll(
+    (boxes) => boxes.map((box) => box.dataset.mapEnzyme)), ["EcoRI"]);
+  await page.locator('#view-tabs [data-view="sequence"]').click();
+  assert.equal(await page.locator(".restriction-cut").count(), 2);
+  await page.locator('.sequence-controls [data-layer="showEnzymes"]').uncheck();
+  assert.equal(await page.locator(".restriction-cut,.sequence-enzyme-track").count(), 0);
+  assert.ok(await page.locator(".sequence-primer-track").count());
+  await page.locator('.sequence-controls [data-layer="showPrimers"]').uncheck();
+  assert.equal(await page.locator(".sequence-primer-track").count(), 0);
+  await page.locator('.sequence-controls [data-layer="showEnzymes"]').check();
+  assert.equal(await page.locator(".restriction-cut").count(), 2);
+  await page.locator('#view-tabs [data-view="enzymes"]').click();
   checks++;
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.locator("#enzyme-vendor").isVisible(), true);

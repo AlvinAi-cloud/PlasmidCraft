@@ -3249,3 +3249,16 @@ button.alignment-base:disabled {
 .reverse.duplex-detailed .primer-tail-duplex > .primer-start-label { top:36px; }
 .reverse.duplex-detailed .primer-tail-duplex small { position:absolute;top:-14px;left:0;white-space:nowrap; }
 .primer-start-label { font:650 12.3px/16px var(--sans,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif); }
+
+.sequence-enzyme-track {
+  color: #295f94;
+}
+.sequence-enzyme-track span {
+  max-width: calc(10 * var(--base-width));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sequence-track .base.restriction-cut {
+  box-shadow: inset 2px 0 #397bb1;
+}

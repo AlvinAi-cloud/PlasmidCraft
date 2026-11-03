@@ -17,6 +17,8 @@ import {
   ligateFragments,
   checkGoldenGateProduct,
   fragmentFromRecord,
+  digestForAssembly,
+  gibsonOverlapInput,
 } from "./assembly.mjs";
 import { csvCell, strictDna } from "./workflow-common.mjs";
 import {
@@ -79,7 +81,7 @@ export function designCloning(
       .trim()
       .slice(0, 100);
     const preparation = part.preparation || "pcr";
-    if (!["pcr", "ready", "module"].includes(preparation))
+    if (!["pcr", "ready", "module", "restriction"].includes(preparation))
       throw new Error("Unknown fragment preparation method.");
     if (preparation !== "pcr") {
       if (start !== 0 || end !== part.source.sequence.length)
@@ -95,6 +97,13 @@ export function designCloning(
         if (!Number.isInteger(index) || !fragments[index])
           throw new Error(`${label}: choose an available module fragment.`);
         fragment = fragments[index];
+      } else if (preparation === "restriction") {
+        if (method !== "gibson")
+          throw new Error("Use restriction-cut backbone preparation in Gibson / HiFi mode.");
+        const fragments = digestForAssembly(part.source, part.digestEnzymes).fragments;
+        fragment = fragments[part.fragmentIndex ?? 0];
+        if (!fragment)
+          throw new Error(`${label}: digest produced ${fragments.length} fragment(s). Choose an available fragment number.`);
       } else fragment = fragmentFromRecord(part.source);
       const prepared = fragment[part.reverse ? "reverse" : "forward"];
       if (
@@ -110,7 +119,7 @@ export function designCloning(
         );
       return {
         source: part.source,
-        template: prepared.record,
+        template: method === "gibson" ? gibsonOverlapInput(prepared.record) : prepared.record,
         label,
         start,
         end,
@@ -118,7 +127,10 @@ export function designCloning(
         preparation,
         prepared,
         overhang: part.overhang?.trim().toUpperCase() || "",
-        warnings: [],
+        warnings: method === "gibson" &&
+          [prepared.leftEnd, prepared.rightEnd].some((end) => end.kind !== "blunt")
+          ? ["Overlap primers use the double-stranded core of the restriction fragment."]
+          : [],
       };
     }
     const result = extractDna(part.source, {
@@ -197,7 +209,7 @@ export function designCloning(
         properties: [],
         binding: [],
         pcr: null,
-        digest: p.template,
+        digest: p.prepared.record,
         warnings: p.warnings,
       });
       continue;

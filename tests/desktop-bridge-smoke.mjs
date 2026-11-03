@@ -66,6 +66,11 @@ try {
       core: {
         invoke: async (command, data, options) => {
           if (command === "take_open_documents") return state.pendingOpen?.splice(0) || [];
+          if (command === "check_for_update") return { version: "0.42.0", prerelease: true };
+          if (command === "open_update_download") {
+            state.updateVersion = data.version;
+            return;
+          }
           if (command !== "save_file_atomic")
             throw new Error("Unexpected command: " + command);
           state.atomicSaves = (state.atomicSaves || 0) + 1;
@@ -135,6 +140,13 @@ try {
     await page.evaluate(() => window.__desktopMock.title),
     /PlasmidCraft/,
   );
+  checks++;
+  await page.evaluate(() => window.__desktopMock.menu("check-updates"));
+  await page.getByRole("button", { name: "Download installer" }).waitFor();
+  assert.match(await page.locator("#update-status").textContent(), /0.42.0 \(pre-release\)/);
+  await page.getByRole("button", { name: "Download installer" }).click();
+  await page.waitForFunction(() => window.__desktopMock.updateVersion === "0.42.0");
+  await page.locator('#modal [data-action="close-modal"]').first().click();
   checks++;
   await page.locator("#open-file").click();
   await page.waitForFunction(

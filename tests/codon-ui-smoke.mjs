@@ -95,6 +95,13 @@ try {
     translateDna(await page.locator("#codon-output").inputValue()),
     "MRRS*",
   );
+  await page.locator("#codon-avoid-enzymes").fill("EcoRI, bsai");
+  assert.equal(await page.locator("#codon-output").count(), 0);
+  await preview();
+  assert.match(await page.locator("#codon-preview").textContent(), /Excluded sites: EcoRI, BsaI/);
+  await page.locator("#codon-avoid-enzymes").fill("");
+  await preview();
+  checks++;
   const human = await page.locator("#codon-output").inputValue();
   checks++;
   await page.locator("#codon-dual").check();

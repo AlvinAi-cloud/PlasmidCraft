@@ -271,3 +271,15 @@ test("three-part designs handle circular sources, opposite orientation, and codi
     assert.equal(plan.reactions[1].primers[0].sites[0].strand, -1);
   }
 });
+
+test("Gibson designs PCR insert homology against a restriction-digested circular vector", () => {
+  const plan = designCloning([
+    { source: record("EcoRI vector", "GAATTC" + aDna, "circular"),
+      preparation: "restriction", digestEnzymes: ["EcoRI"] },
+    { source: record("PCR insert", bDna) },
+  ], { name: "Digested vector assembly" });
+  assert.equal(plan.record.sequence, "C" + aDna + "G" + bDna);
+  assert.equal(plan.reactions[0].digest.dnaEnds.left.kind, "5prime");
+  assert.equal(plan.reactions[0].primers.length, 0);
+  assert.equal(plan.reactions[1].primers.length, 2);
+});

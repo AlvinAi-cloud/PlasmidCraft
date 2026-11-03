@@ -311,6 +311,41 @@ function joinedRecord(inputs, offsets, sequence, topology, name, notes) {
     );
   return output;
 }
+// End repair extends recessed 3′ strands and removes protruding 3′ strands.
+function bluntFragment(fragment) {
+  const { leftEnd, rightEnd } = fragment;
+  let { record } = fragment;
+  if (rightEnd.kind === "3prime")
+    record = editDna(record, {
+      start: record.sequence.length - rightEnd.overhang.length,
+      end: record.sequence.length,
+    }).record;
+  if (rightEnd.kind === "5prime")
+    record = editDna(record, {
+      start: record.sequence.length, end: record.sequence.length,
+      insert: reverseComplement(rightEnd.overhang),
+    }).record;
+  return {
+    record,
+    leftEnd: blunt(leftEnd.phosphorylated),
+    rightEnd: blunt(rightEnd.phosphorylated),
+  };
+}
+
+// Use the duplex core as the required homology on a restriction-cut fragment.
+export function gibsonOverlapInput(record) {
+  if (!record.dnaEnds) return record;
+  const { left, right } = cleanDnaEnds(record.dnaEnds, record.sequence);
+  if (left.kind === "blunt" && right.kind === "blunt") return record;
+  const core = extractDna(record, {
+    start: left.kind === "5prime" ? left.overhang.length : 0,
+    end: record.sequence.length - (right.kind === "3prime" ? right.overhang.length : 0),
+    name: record.name,
+  }).record;
+  core.comments.push("Gibson homology uses the double-stranded core of the restriction fragment. Terminal single-stranded overhangs are excluded from the predicted junction.");
+  return core;
+}
+
 export function ligateFragments(
   fragments,
   {
@@ -318,10 +353,13 @@ export function ligateFragments(
     circular = true,
     phosphorylate = false,
     goldenGate = false,
+    bluntEnds = false,
   } = {},
 ) {
   if (!fragments.length || fragments.length > 12)
     throw new Error("Choose 1–12 prepared fragments.");
+  const repair = bluntEnds && !goldenGate;
+  if (repair) fragments = fragments.map(bluntFragment);
   const junctions = [];
   for (let i = 0; i < fragments.length - (circular ? 0 : 1); i++) {
     const next = (i + 1) % fragments.length,
@@ -357,6 +395,7 @@ export function ligateFragments(
     name,
     [
       `${goldenGate ? "Golden Gate" : "Restriction ligation"}: ${fragments.map((f) => f.record.name).join(" → ")}.`,
+      ...(repair ? ["Blunt-end preparation assumed on all fragments: 5′ overhangs filled in and 3′ overhangs trimmed."] : []),
       ...junctions.map(
         (j, i) =>
           `Junction ${i + 1}: compatible ${j.kind} end${j.overhang ? " " + j.overhang : ""}.`,
@@ -384,7 +423,7 @@ export function ligateFragments(
       },
       record.sequence,
     );
-  return { record, junctions };
+  return { record, junctions, endRepair: repair };
 }
 export function overlapAssembly(
   records,
@@ -411,12 +450,7 @@ export function overlapAssembly(
       throw new Error(
         "Overlap assembly requires linear DNA. Prepare circular inputs by PCR or extraction first.",
       );
-    if (
-      r.dnaEnds &&
-      [r.dnaEnds.left, r.dnaEnds.right].some((e) => e.kind !== "blunt")
-    )
-      throw new Error("Prepare blunt-ended DNA before exact-overlap assembly.");
-    return r;
+    return gibsonOverlapInput(r);
   });
   const junctions = [];
   if (
@@ -483,6 +517,9 @@ export function overlapAssembly(
     name,
     [
       "Exact-overlap assembly prediction (Gibson/HiFi-style). Longest qualifying exact overlap is used at each junction; reaction efficiency and mismatched overlaps are not modeled.",
+      ...(inputs.some((input, i) => input !== records[i])
+        ? ["Restriction-cut inputs use their double-stranded cores for homology. Terminal single-stranded overhangs are excluded from the predicted junctions."]
+        : []),
       ...junctions.map(
         (j, i) =>
           `Junction ${i + 1}: ${j.length} bp exact overlap${j.alternatives > 1 ? `; ${j.alternatives} possible overlap lengths were found` : ""}.`,

@@ -7,7 +7,7 @@ Open **Tools → Cloning and Assembly…** and choose **Gibson / HiFi cloning de
 Select each part's preparation:
 
 - **Amplify selected region by PCR** generates annealing sequences and assembly tails.
-- **Use complete existing linear fragment** retains its complete DNA. Gibson PCR neighbors receive homology to the unchanged fragment. Golden Gate needs modeled, compatible 5′ ends and phosphates from preparation/import.
+- **Use existing linear fragment** accepts a prepared DNA fragment. Gibson PCR neighbors receive homology to the double-stranded core of a restriction-cut input. Golden Gate needs modeled, compatible 5′ ends and phosphates from preparation/import.
 - **Digest complete Type IIS donor module**, for Golden Gate, uses an existing donor and its selected digest fragment. No new PCR primers are generated for it.
 
 Existing circular destination vectors need a retained-region PCR design or a physical digest first. Adjacent already-prepared Gibson fragments with existing homology use **Cloning & Assembly**; the guided designer does not infer unspecified overlap ownership between them. Source DNA is unchanged unless primers are explicitly added to it. Created DNA documents need Save.
@@ -15,6 +15,8 @@ Existing circular destination vectors need a retained-region PCR design or a phy
 PCR annealing lengths support 15–60 bases; defaults are 18–30 and 60°C. Tm uses the NN3 monovalent model with configurable sodium and concentration. Binding counts and complementary-run flags support review; they are not calibrated secondary-structure free energies or complete genome specificity predictions.
 
 ## Gibson / HiFi
+
+To use a restriction-cut plasmid without amplifying the backbone, add it with **Digest source with restriction enzymes**. Choose the enzyme or enzyme pair and the retained fragment number in digest order. For a digest with several products, **Assemble existing overlap fragments** can list the fragments and their lengths before you choose one. Add the insert regions in PCR mode. The designer adds vector homology to the neighboring insert primers and uses the vector’s duplex core for the predicted junctions. The restriction overhangs are excluded from the required homology.
 
 The fixed-overlap mode supports 15–80 bp, split across both PCR tails. Under **Junction optimization and existing fragments**, enable **Optimize junctions** to search a length range and asymmetric tail placement around the selected boundary. Ranking uses overlap Tm, composition, balance and repeat flags. PCR neighbors of an existing fragment receive all necessary homology. This is a ranked local search, not exhaustive competing-assembly prediction.
 
