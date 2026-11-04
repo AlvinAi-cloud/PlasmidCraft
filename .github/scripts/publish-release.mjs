@@ -229,7 +229,6 @@ execFileSync(
     repo,
     "--verify-tag",
     "--draft",
-    "--prerelease",
     "--title",
     `PlasmidCraft ${version.replace(/\.0$/, "")}`,
     "--notes-file",
@@ -254,7 +253,7 @@ execFileSync(
 );
 execFileSync(
   "gh",
-  ["release", "edit", tag, "-R", repo, "--draft=false", "--prerelease"],
+  ["release", "edit", tag, "-R", repo, "--draft=false", "--prerelease=false", "--latest"],
   { stdio: "inherit" },
 );
 console.log(

@@ -47,9 +47,19 @@ fn installer(version: &str) -> Option<String> {
     Some(format!("PlasmidCraft-{version}-{suffix}"))
 }
 
+// The 0.x release series uses decimal-style names: 0.4, 0.41, 0.42, 0.5.
+// Keep that published order when comparing releases; 1.x follows normal order.
+fn release_order(mut version: [u32; 3]) -> [u32; 3] {
+    if version[0] == 0 && version[1] < 10 {
+        version[1] *= 10;
+    }
+    version
+}
+
 #[tauri::command]
 pub async fn check_for_update() -> Result<Option<Update>, String> {
-    let current = version_numbers(env!("CARGO_PKG_VERSION")).expect("numeric version");
+    let current =
+        release_order(version_numbers(env!("CARGO_PKG_VERSION")).expect("numeric version"));
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(12))
         .user_agent("PlasmidCraft update check")
@@ -71,7 +81,7 @@ pub async fn check_for_update() -> Result<Option<Update>, String> {
         .filter(|release| !release.draft)
         .filter_map(|release| {
             let version = release.tag_name.strip_prefix('v')?;
-            let numbers = version_numbers(version)?;
+            let numbers = release_order(version_numbers(version)?);
             let filename = installer(version)?;
             (numbers > current && release.assets.iter().any(|asset| asset.name == filename)).then(
                 || {
@@ -87,6 +97,31 @@ pub async fn check_for_update() -> Result<Option<Update>, String> {
         })
         .max_by_key(|(numbers, _)| *numbers)
         .map(|(_, update)| update))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn published_zero_series_and_future_releases_keep_chronological_order() {
+        let versions = [
+            "0.3.0", "0.31.0", "0.4.0", "0.41.0", "0.42.0", "0.5.0", "0.5.1", "0.51.0", "0.6.0",
+            "1.0.0",
+        ];
+        for pair in versions.windows(2) {
+            assert!(
+                release_order(version_numbers(pair[0]).unwrap())
+                    < release_order(version_numbers(pair[1]).unwrap()),
+                "{} precedes {}",
+                pair[0],
+                pair[1]
+            );
+        }
+        for invalid in ["0.05.0", "v0.5.0", "0.5", "0.5.0/extra"] {
+            assert!(version_numbers(invalid).is_none());
+        }
+    }
 }
 
 #[tauri::command]

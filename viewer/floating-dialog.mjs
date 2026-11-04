@@ -1,5 +1,27 @@
 // Modeless tool windows leave the underlying sequence workspace interactive.
 const installed = new WeakMap();
+function sizeDialog(dialog, width, height) {
+  const controller = installed.get(dialog);
+  const rect = dialog.getBoundingClientRect();
+  controller.original ||= { width: rect.width, height: rect.height };
+  width = Math.max(280, Math.min(width, innerWidth - rect.left - 8));
+  height = Math.max(200, Math.min(height, innerHeight - rect.top - 8));
+  const scale = Math.max(0.8, Math.min(1, width / controller.original.width, height / controller.original.height));
+  dialog.classList.add('user-sized-dialog');
+  dialog.style.width = `${width}px`;
+  dialog.style.height = `${height}px`;
+  dialog.style.setProperty('--floating-scale', scale);
+  dialog.style.setProperty('--floating-logical-height', `${height / scale}px`);
+}
+function resetSize(dialog) {
+  dialog.classList.remove('user-sized-dialog');
+  dialog.style.width = '';
+  dialog.style.height = '';
+  dialog.style.removeProperty('--floating-scale');
+  dialog.style.removeProperty('--floating-logical-height');
+  const controller = installed.get(dialog);
+  if (controller) { controller.original = null; controller.clamp(); }
+}
 export function prepareFloatingDialogHeader(dialog) {
   const header = dialog.querySelector(".modal-header");
   if (!header) return;
@@ -11,15 +33,24 @@ export function prepareFloatingDialogHeader(dialog) {
     const hint = document.createElement("span");
     hint.className = "dialog-move-hint";
     hint.setAttribute("aria-hidden", "true");
-    hint.textContent = "Drag to move";
+    hint.textContent = "Drag to move · corner to resize";
     header.querySelector("h2")?.after(hint);
+  }
+  if (!dialog.querySelector('.dialog-resize-handle')) {
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'dialog-resize-handle';
+    handle.setAttribute('aria-label', 'Resize tool window');
+    handle.title = 'Drag to resize; arrow keys adjust size; double-click to restore';
+    handle.textContent = '◢';
+    dialog.append(handle);
   }
 }
 export function showFloatingDialog(dialog) {
   dialog.classList.add("floating-dialog");
   dialog.setAttribute("aria-modal", "false");
   if (!installed.has(dialog)) {
-    let drag = null;
+    let drag = null, resize = null, resizeClickAt = 0;
     const move = (left, top) => {
       const rect = dialog.getBoundingClientRect();
       dialog.style.left = `${Math.max(8, Math.min(left, innerWidth - rect.width - 8))}px`;
@@ -34,6 +65,15 @@ export function showFloatingDialog(dialog) {
       },
     });
     dialog.addEventListener("pointerdown", (event) => {
+      if (event.button === 0 && event.target.closest('.dialog-resize-handle')) {
+        event.target.closest('.dialog-resize-handle').focus({ preventScroll: true });
+        const rect = dialog.getBoundingClientRect();
+        resize = { x:event.clientX, y:event.clientY, width:rect.width, height:rect.height };
+        resizeClickAt = performance.now();
+        dialog.setPointerCapture(event.pointerId);
+        event.preventDefault();
+        return;
+      }
       if (
         event.button !== 0 ||
         !event.target.closest(".modal-header") ||
@@ -47,16 +87,30 @@ export function showFloatingDialog(dialog) {
       event.preventDefault();
     });
     dialog.addEventListener("pointermove", (event) => {
+      if (resize) {
+        if (Math.abs(event.clientX-resize.x)+Math.abs(event.clientY-resize.y)>3) resizeClickAt=0;
+        sizeDialog(dialog, resize.width + event.clientX - resize.x, resize.height + event.clientY - resize.y);
+      }
       if (drag) move(event.clientX - drag.x, event.clientY - drag.y);
     });
     const stop = () => {
       drag = null;
+      resize = null;
       dialog.classList.remove("dialog-dragging");
     };
     dialog.addEventListener("pointerup", stop);
     dialog.addEventListener("lostpointercapture", stop);
     dialog.addEventListener("pointercancel", stop);
+    dialog.addEventListener('dblclick', event => {
+      if (event.target.closest('.dialog-resize-handle') || (resizeClickAt && performance.now()-resizeClickAt<500)) resetSize(dialog);
+    });
     dialog.addEventListener("keydown", (event) => {
+      if (event.target.closest('.dialog-resize-handle') && event.key.startsWith('Arrow')) {
+        event.preventDefault(); event.stopPropagation();
+        const rect = dialog.getBoundingClientRect(), step = event.shiftKey ? 40 : 10;
+        sizeDialog(dialog, rect.width + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0), rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0));
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -101,6 +155,7 @@ export function showFloatingDialog(dialog) {
   if (!dialog.open) dialog.show();
   const controller = installed.get(dialog);
   const title = dialog.querySelector("h2")?.textContent || "";
+  if (controller.title && controller.title !== title) resetSize(dialog);
   if (!wasOpen || controller.title !== title) {
     const rect = dialog.getBoundingClientRect();
     dialog.style.left = `${Math.max(8, (innerWidth - rect.width) / 2)}px`;

@@ -220,6 +220,10 @@ let sequenceToolContext = null;
 let annotationContext = null;
 const workbench = createWorkbench({
   active,
+  reviewAnnotationMatches: () => {
+    setView("map");
+    annotationReview.open();
+  },
   documents: () => state.documents,
   activate,
   showFeature: selectFeature,
@@ -1010,14 +1014,14 @@ function circularSvg(doc, { exporting = false } = {}) {
       }
     }
   }
-  svg += `<text x="${cx}" y="${cy - 10}" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="600" fill="#253342">${e(doc.name.length > 23 ? doc.name.slice(0, 21) + "…" : doc.name)}</text><text x="${cx}" y="${cy + 13}" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" fill="#475c73">${number(len)} bp</text><text x="${cx}" y="${cy + 32}" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" letter-spacing=".7" fill="#6a7c8f">${doc.topology.toUpperCase()} DNA</text></g></svg>`;
+  svg += `<rect data-rename-plasmid="true" role="button" tabindex="0" aria-label="Rename plasmid" x="${cx - 145}" y="${cy - 31}" width="290" height="32" fill="transparent"/><text data-rename-plasmid="true" role="button" tabindex="0" aria-label="Rename plasmid" x="${cx}" y="${cy - 10}" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="600" fill="#253342">${e(doc.name.length > 23 ? doc.name.slice(0, 21) + "…" : doc.name)}</text><text x="${cx}" y="${cy + 13}" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" fill="#475c73">${number(len)} bp</text><text x="${cx}" y="${cy + 32}" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" letter-spacing=".7" fill="#6a7c8f">${doc.topology.toUpperCase()} DNA</text></g></svg>`;
   return svg;
 }
 function linearSvg(doc) {
   const width = 680,
     len = doc.sequence.length,
     x = (p) => 65 + (p / len) * 550;
-  let svg = `<svg id="plasmid-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 470" role="img" aria-label="Linear map of ${e(doc.name)}"><rect width="680" height="470" fill="white"/><text x="340" y="62" text-anchor="middle" font-size="17" font-family="Arial,sans-serif" fill="#4f6e5b">${e(doc.name)}</text><text x="340" y="84" text-anchor="middle" font-size="10" font-family="Arial,sans-serif" fill="#9ba99f">${number(len)} bp · ${doc.topology} DNA</text><path d="M 65 220 H 615" stroke="#c8d4cc" stroke-width="2"/>`;
+  let svg = `<svg id="plasmid-map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 470" role="img" aria-label="Linear map of ${e(doc.name)}"><rect width="680" height="470" fill="white"/><rect data-rename-plasmid="true" role="button" tabindex="0" aria-label="Rename plasmid" x="180" y="40" width="320" height="30" fill="transparent"/><text data-rename-plasmid="true" role="button" tabindex="0" aria-label="Rename plasmid" x="340" y="62" text-anchor="middle" font-size="17" font-family="Arial,sans-serif" fill="#4f6e5b">${e(doc.name)}</text><text x="340" y="84" text-anchor="middle" font-size="10" font-family="Arial,sans-serif" fill="#9ba99f">${number(len)} bp · ${doc.topology} DNA</text><path d="M 65 220 H 615" stroke="#c8d4cc" stroke-width="2"/>`;
   const lanes = [];
   if (state.showFeatures)
     for (const feature of doc.features.filter(
@@ -2143,6 +2147,7 @@ function editAtCursor(insert = "", remove = null) {
 }
 function historyState(doc) {
   return {
+    name: doc.name,
     sequence: doc.sequence,
     topology: doc.topology,
     description: doc.description,
@@ -3638,7 +3643,7 @@ $("#help-button").addEventListener("click", help);
 $("#about-button").addEventListener("click", () =>
   modal(
     "PlasmidCraft",
-    `<p>PlasmidCraft is a desktop workspace for DNA and protein sequence analysis, annotation, and molecular cloning design.</p><p>Prepared by Huiwang Ai at the University of Virginia with ChatGPT Codex. Contact: <a href="mailto:huiwang.ai@virginia.edu">huiwang.ai@virginia.edu</a>.</p><p>Version 0.42.0 · Desktop app. Biology tools process files locally. Optional AI requests and NCBI BLAST submissions send only the context you review and choose to share.</p><p>Current features include maps, annotation libraries, primer design/PCR, Sanger alignment with trace evidence, restriction/overlap/Golden Gate assembly, and protein/ORF analysis. The default example is the supplied pET-21b(+) plasmid.</p>`,
+    `<p>PlasmidCraft is a desktop workspace for DNA and protein sequence analysis, annotation, and molecular cloning design.</p><p>Prepared by Huiwang Ai at the University of Virginia with ChatGPT Codex. Contact: <a href="mailto:huiwang.ai@virginia.edu">huiwang.ai@virginia.edu</a>.</p><p>Version 0.5.0 · Desktop app. Biology tools process files locally. Optional AI requests and NCBI BLAST submissions send only the context you review and choose to share.</p><p>Current features include maps, annotation libraries, primer design/PCR, Sanger alignment with trace evidence, restriction/overlap/Golden Gate assembly, and protein/ORF analysis. The default example is the supplied pET-21b(+) plasmid.</p>`,
   ),
 );
 let dragDepth = 0;
@@ -3722,7 +3727,7 @@ hydrateIcons();
 loadExample();
 if (platform.desktop) {
   $("#runtime-label").textContent = "Desktop app";
-  $("#version-label").textContent = "Desktop 0.42.0";
+  $("#version-label").textContent = "Desktop 0.5.0";
 }
 if (!/Mac|iPhone|iPad/.test(navigator.platform)) {
   for (const label of document.querySelectorAll("[data-shortcut]"))
@@ -3739,3 +3744,60 @@ platform
     onFiles: openFiles,
   })
   .catch((error) => toast(error.message || String(error), true));
+
+// Rename the editable document; disk filenames change only through Save As.
+const nameHeading = document.querySelector('#document-name');
+nameHeading.tabIndex = 0;
+nameHeading.title = 'Click to rename plasmid';
+nameHeading.setAttribute('role','button');
+function renamePlasmid(anchor = null) {
+  const doc = active();
+  if (!doc || document.querySelector('[data-plasmid-name-editor]')) return;
+  anchor = anchor instanceof Element ? anchor : null;
+  const field = document.createElement('input');
+  field.className = 'inline-input';
+  field.dataset.plasmidNameEditor = 'true';
+  field.value = doc.name;
+  field.setAttribute('aria-label', 'Plasmid name');
+  if (anchor) {
+    const box = anchor.getBoundingClientRect();
+    const label = anchor.closest('svg')?.querySelector('text[data-rename-plasmid]');
+    const matrix = label?.getScreenCTM();
+    const point = label && matrix ? new DOMPoint(label.x.baseVal.getItem(0).value, label.y.baseVal.getItem(0).value).matrixTransform(matrix) : null;
+    const centerX = point?.x ?? box.left + box.width / 2;
+    const width = Math.min(innerWidth - 16, Math.max(180, Math.min(320, box.width)));
+    field.classList.add('map-name-editor');
+    field.style.width = width + 'px';
+    field.style.left = Math.max(8, Math.min(innerWidth - width - 8, centerX - width / 2)) + 'px';
+    field.style.top = Math.max(8, Math.min(innerHeight - 44, box.top + box.height / 2 - 18)) + 'px';
+    document.body.append(field);
+  } else nameHeading.replaceChildren(field);
+  let finished = false;
+  const finish = save => {
+    if (finished) return;
+    finished = true;
+    const name = field.value.trim();
+    field.remove();
+    if (save && name && name !== doc.name) {
+      snapshot(doc, 'Rename plasmid');
+      doc.name = name;
+    }
+    render();
+  };
+  field.addEventListener('click', event => event.stopPropagation());
+  field.addEventListener('blur', () => finish(true));
+  field.addEventListener('keydown', event => {
+    event.stopPropagation();
+    if (event.key === 'Enter' || event.key === 'Escape') {
+      event.preventDefault();
+      finish(event.key === 'Enter');
+    }
+  });
+  field.focus({preventScroll:true});
+  field.select();
+}
+nameHeading.addEventListener('click',renamePlasmid);
+nameHeading.addEventListener('keydown',e=>{if(e.target===nameHeading && ['Enter',' '].includes(e.key)){e.preventDefault();renamePlasmid();}});
+
+document.addEventListener('click',event=>{if(event.target.closest('[data-rename-plasmid]')){event.preventDefault();event.stopImmediatePropagation();renamePlasmid(event.target.closest('[data-rename-plasmid]'));}},true);
+document.addEventListener('keydown',event=>{if(event.target.closest('[data-rename-plasmid]') && ['Enter',' '].includes(event.key)){event.preventDefault();renamePlasmid(event.target.closest('[data-rename-plasmid]'));}});

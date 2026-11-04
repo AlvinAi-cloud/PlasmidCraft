@@ -213,10 +213,11 @@ export function compactCircularSvg(
       }
   const chunks = String(doc.name).match(/.{1,22}/gu) || ["DNA"],
     start = -((chunks.length - 1) * 17) / 2 - 12;
+  svg += `<rect data-rename-plasmid="true" role="button" tabindex="0" aria-label="Rename plasmid" x="-150" y="${start - 18}" width="300" height="${chunks.length * 17 + 4}" fill="transparent"/>`;
   svg += chunks
     .map(
       (line, i) =>
-        `<text x="0" y="${start + i * 17}" font-size="15" font-weight="600" fill="#294036" text-anchor="middle">${e(line)}</text>`,
+        `<text data-rename-plasmid="true" role="button" tabindex="0" aria-label="Rename plasmid" x="0" y="${start + i * 17}" font-size="15" font-weight="600" fill="#294036" text-anchor="middle">${e(line)}</text>`,
     )
     .join("");
   svg += `<text x="0" y="${start + chunks.length * 17 + 7}" font-size="12" fill="#5b6d63" text-anchor="middle">${length.toLocaleString()} bp</text><text x="0" y="${start + chunks.length * 17 + 25}" font-size="9" fill="#7b8981" text-anchor="middle">${e(doc.topology.toUpperCase())} DNA</text></g></svg>`;

@@ -14,7 +14,7 @@ Choose **File → Open Sequence…**, use the Open toolbar button, or drag a seq
 - **Sequence** is a continuous, width-adaptive DNA display. CDS translations appear below DNA, with residue numbering every five amino acids. DNA and protein selections highlight together. Choose one-letter or three-letter protein notation in the sequence controls.
 - The **sequence overview** below Map and Sequence lets you select annotated regions and navigate the document.
 - **View** controls panels and lists. The Inspector describes the selection; Files shows open documents.
-- **Edit** contains annotation and DNA changes, selection copying and undo/redo. Floating tool windows can be moved by their title bars so the map and sequence stay accessible.
+- **Edit** contains annotation and DNA changes, selection copying and undo/redo. Floating tool windows move by their title bars and resize from the lower-right corner. Text and controls scale down with the window, with scrolling available for long content. Focus the resize corner and use arrow keys to adjust size; double-click the corner to restore the normal size.
 - **Tools** contains the analysis and design workflows, including feature-library management. The toolbar provides two focused dropdowns: **Analyze** for auto annotation, restriction/PCR analysis, alignment and protein analysis, and **Design** for primers, mutagenesis, cloning/assembly, codon optimization and protein-to-DNA. **AI** contains account setup and the connected AI workspace.
 
 ## Make and save an edit
@@ -56,3 +56,7 @@ Choose **Help → User Guide and Search…** to search all bundled guides, brows
 ![Offline Help window](screenshots/0.36/help.png)
 
 Review designed sequences, annotations, primer conditions and biological assumptions before laboratory use. See [Verification and limitations](VALIDATION.md).
+
+## Rename a plasmid
+
+Click the document name above the workspace or the name inside the Map. The name becomes an editable text field at that location. Press Enter to apply or Escape to cancel. Undo/Redo include renaming. Save the document to retain the new name; the existing disk filename does not change automatically.

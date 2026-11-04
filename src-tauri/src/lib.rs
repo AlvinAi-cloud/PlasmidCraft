@@ -147,7 +147,7 @@ fn application_menu(app: &App) -> tauri::Result<Menu<tauri::Wry>> {
         .text("read-consensus", "Read Assembly and Consensus…")
         .separator()
         .text("assembly-workbench", "Cloning and Assembly…")
-        .text("design-gibson", "Design Gibson Cloning…")
+        .text("design-gibson", "Design Gibson/HiFi Cloning…")
         .text("design-golden", "Design Golden Gate Cloning…")
         .separator()
         .text("protein-documents", "Protein Documents / Protein to DNA…")

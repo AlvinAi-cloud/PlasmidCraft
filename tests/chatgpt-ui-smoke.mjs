@@ -217,7 +217,7 @@ try {
   checks++;
   await click("chatgpt-new");
   await page.waitForFunction(
-    () => document.querySelector("#ai-provider").value === "chatgpt",
+    () => document.querySelector('input[name="ai-connection-type"][value="chatgpt"]').checked,
   );
   await page
     .locator("#ai-model option[value='model-oaiapp_first']")

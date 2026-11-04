@@ -147,6 +147,21 @@ try {
   checks++;
   await page.locator("#asm-method").selectOption("ligation");
   assert.equal(await page.locator("#asm-enzyme1").count(), 1);
+  for (const width of [1000,760]) {
+    await page.setViewportSize({width,height:700});
+    const first=page.locator('#asm-phosphorylate').locator('..');
+    const second=page.locator('#asm-blunt-ends').locator('..');
+    const a=await first.boundingBox(), b=await second.boundingBox();
+    assert.ok(b.y>=a.y+a.height+4,'End-preparation labels have separate non-overlapping rows');
+    for(const label of[first,second]) assert.ok(await label.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Option text wraps inside the window');
+    await page.locator('#asm-phosphorylate').check();
+    await page.locator('#asm-blunt-ends').check();
+    assert.equal(await page.locator('#asm-phosphorylate').isChecked(),true);
+    assert.equal(await page.locator('#asm-blunt-ends').isChecked(),true);
+  }
+  await page.setViewportSize({width:1440,height:1000});
+  checks++;
+
   await page.locator("#asm-method").selectOption("golden-fragments");
   assert.equal(await page.locator("#asm-typeiis").count(), 1);
   checks++;

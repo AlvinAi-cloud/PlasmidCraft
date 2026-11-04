@@ -1,6 +1,6 @@
-# PlasmidCraft 0.42 verification
+# PlasmidCraft 0.5 verification
 
-Updated 3 November 2026 for v0.42. This is software verification, not experimental validation of designed constructs.
+Updated 4 November 2026 for v0.5. This is software verification, not experimental validation of designed constructs.
 
 ## Release checks
 
@@ -12,7 +12,7 @@ The broader tests cover import/export, sequence/protein editing, annotation libr
 
 ## Distribution limits
 
-Mac bundles carry ad-hoc signatures without Developer ID/notarization. Windows packages are unsigned. CI build/test success does not establish installation compatibility on every supported OS or hardware configuration. Older macOS versions, Windows installation/WebView2 behavior and distribution-specific Linux environments require device acceptance testing. Live ChatGPT eligibility and provider billing/availability are separate from local mock tests. See [installation](RELEASE.md#test-installers) and [signing](RELEASE.md).
+Mac bundles carry ad-hoc signatures without Developer ID/notarization. Windows packages are unsigned. CI build/test success does not establish installation compatibility on every supported OS or hardware configuration. Older macOS versions, Windows installation/WebView2 behavior and distribution-specific Linux environments require device acceptance testing. Live ChatGPT eligibility and provider billing/availability are separate from local mock tests. See [installation](RELEASE.md#installers) and [signing](RELEASE.md).
 
 ## Acceptance checks
 
@@ -24,10 +24,14 @@ Mac bundles carry ad-hoc signatures without Developer ID/notarization. Windows p
 
 Known limits include no autosave/crash recovery or collaborative cloud synchronization; finite feature-catalog coverage; close matching limited to ungapped full-reference substitutions; biological models that do not predict experimental success; and exchange formats that retain only their supported data subsets. Detailed limits are in the individual guides. All 13 guides are bundled for offline Help.
 
-## v0.42 review
+## v0.5 review
 
 The annotation-only alignment copy is tested on a reverse-complemented circular query with an insertion and substitutions. Transferred feature coordinates are verified and no difference markers are added; the existing marked-copy behavior is retained. Both source molecules stay unchanged.
 
 The AI workspace has one connected workflow. Checks cover device reconnection, model selection, multi-plasmid attachment snapshots, unchanged-DNA omission and local retrieval, persisted conversation history, source guards, tool execution, cancellation and conversation reset. Paid-provider inference is mocked in these checks. External AI panel, menu commands, website/file handoff and current-guide instructions have been removed.
 
 The release gates require the full unit suite and both Chromium and WebKit UI suites, Rust formatting/native tests, and native builds for Apple Silicon, Intel Mac, Windows and Debian/Ubuntu. Exact CI results and source commit are recorded in BUILD_REPORT.txt with the published installers. Installation on other physical devices remains a separate acceptance check.
+
+## v0.5 interface review
+
+Checks cover renaming from the heading and circular/tight/linear map names, exact editor placement, Undo/Redo and Cancel; the revised account/API setup and model discovery; annotation review routing with empty or retained selections; aligned ligation settings at narrow widths; and movable/resizable panels with scaled content, keyboard resizing, reset, preserved input and reachable controls. Connected-provider tests use simulated transport rather than paid inference. The public release workflow publishes a regular release and marks it latest only after exact-commit native and renderer checks pass.

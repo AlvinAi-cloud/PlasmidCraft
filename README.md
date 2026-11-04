@@ -1,4 +1,4 @@
-# PlasmidCraft 0.42
+# PlasmidCraft 0.5
 
 Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Contact: [huiwang.ai@virginia.edu](mailto:huiwang.ai@virginia.edu).
 
@@ -8,20 +8,20 @@ An independent desktop workspace for plasmid viewing, sequence editing, protein 
 
 ## Install
 
-Version 0.42 installers are available from successful GitHub Actions builds and, once published, the release page.
+Version 0.5 is a public release. Download installers and the matching source from its release page.
 
-Download the package matching your computer from the [GitHub release](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.42.0):
+Download the package matching your computer from the [GitHub release](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.5.0):
 
 | Platform | Package | Requirement |
 | --- | --- | --- |
-| Mac Apple Silicon | `PlasmidCraft-0.42.0-macOS-arm64.dmg` | M1 or newer; macOS 12.3+ |
-| Mac Intel | `PlasmidCraft-0.42.0-macOS-x64.dmg` | Intel; macOS 12.3+ |
-| Debian/Ubuntu x86_64 | `PlasmidCraft-0.42.0-Linux-amd64.deb` | Debian/Ubuntu x86_64 with compatible WebKitGTK 4.1 dependencies |
-| Windows | `PlasmidCraft-0.42.0-Windows-x64-setup.exe` | Windows 10/11 x64; WebView2 Runtime |
+| Mac Apple Silicon | `PlasmidCraft-0.5.0-macOS-arm64.dmg` | M1 or newer; macOS 12.3+ |
+| Mac Intel | `PlasmidCraft-0.5.0-macOS-x64.dmg` | Intel; macOS 12.3+ |
+| Debian/Ubuntu x86_64 | `PlasmidCraft-0.5.0-Linux-amd64.deb` | Debian/Ubuntu x86_64 with compatible WebKitGTK 4.1 dependencies |
+| Windows | `PlasmidCraft-0.5.0-Windows-x64-setup.exe` | Windows 10/11 x64; WebView2 Runtime |
 
-Mac: open the disk image and drag **PlasmidCraft** to Applications. Windows: run the per-user installer. WebView2 may need an Internet connection for installation. Linux (Debian/Ubuntu): run `sudo apt install ./PlasmidCraft-0.42.0-Linux-amd64.deb`. See [installation](docs/INSTALLING.md) for installation commands. Subsequent local biology tools work offline.
+Mac: open the disk image and drag **PlasmidCraft** to Applications. Windows: run the per-user installer. WebView2 may need an Internet connection for installation. Linux (Debian/Ubuntu): run `sudo apt install ./PlasmidCraft-0.5.0-Linux-amd64.deb`. See [installation](docs/INSTALLING.md) for installation commands. Subsequent local biology tools work offline.
 
-**0.42 packages are test installers:** Mac apps are ad-hoc signed, without Apple notarization; Windows has no publisher signature. Operating-system trust warnings are expected. See [installation and signing](docs/RELEASE.md) and [verification status](docs/VALIDATION.md) before distribution. Architecture/package inspection does not replace acceptance testing on each platform.
+**Package signing:** Mac apps are ad-hoc signed, without Apple notarization; Windows has no publisher signature. Operating-system trust warnings are expected. See [installation and signing](docs/RELEASE.md) and [verification status](docs/VALIDATION.md) before distribution. Architecture/package inspection does not replace acceptance testing on each platform.
 
 ## Features
 
@@ -49,6 +49,8 @@ Native saves use a temporary file and atomic replacement, restricted to destinat
 The app opens the supplied **pET-21b(+)** plasmid (5,442 bp) by default. Its source file is in `examples/pET-21b(+).dna`.
 
 Open a sequence using **File → Open Sequence**. Use **View** for panels/lists, **Edit** for annotation and DNA changes, and **Tools** for all analysis and design workflows. The toolbar provides focused **Analyze** and **Design** dropdowns; Analyze starts with Auto Annotation. To compare plasmids, open both and choose **Tools → Align Whole Plasmids**. Right-click a CDS for protein analysis, codon optimization or protein BLAST. Load synthetic workflow examples from Help to try PCR, Gibson and Golden Gate.
+
+Click a plasmid name in the heading or on its map to rename it. Floating tools move by their title bars and resize from the lower-right corner; text scales with the panel and a double-click on that corner restores its size.
 
 The same guides are bundled offline under **Help → User Guide and Search…**, with full-text topic search, section navigation and direct Help menu shortcuts. **Getting Started** explains the example plasmid, layout, file handling and workflow entry points.
 

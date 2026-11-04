@@ -1,3 +1,4 @@
+import { connectionSettings, chatGPTAccountSection } from "./ai-settings-view.mjs";
 import { ConversationAttachments, conversationHistory } from "./ai-conversation.mjs";
 import {
   showFloatingDialog,
@@ -153,7 +154,14 @@ export class AiUI {
       }
     });
     document.addEventListener("change", (event) => {
-      if (event.target.id === "ai-model-manual") {
+      if (event.target.name === 'ai-connection-type') {
+        if(this.connection || this.pending || this.authBusy || this.restoring) return;
+        this.read(); this.invalidateApiModels(); this.modelManual=false;
+        if(this.provider !== 'chatgpt') this.lastApiProvider=this.provider;
+        this.provider=event.target.value==='chatgpt' ? 'chatgpt' : (this.lastApiProvider || 'openai');
+        this.endpoint=AI_PROVIDERS.find(p=>p.id===this.provider).endpoint;
+        this.model=''; this.render();
+      } else if (event.target.id === "ai-model-manual") {
         this.read();
         this.modelManual = event.target.checked;
         this.refreshApiModelControl();
@@ -342,7 +350,10 @@ export class AiUI {
   showSettings(account = false) {
     this.read();
     this.settingsOpen = true;
-    if (account) this.accountOpen = true;
+    if (account && !this.connection) {
+      this.accountOpen = true;
+      if(this.provider !== 'chatgpt') {this.invalidateApiModels();this.provider='chatgpt';this.model='';}
+    }
     let dialog = $("#ai-settings-dialog");
     if (!dialog) {
       dialog = document.createElement("dialog");
@@ -376,13 +387,7 @@ export class AiUI {
   renderSettings() {
     if (!this.settingsOpen) return;
     const key = $("#ai-key")?.value || "";
-    const provider = AI_PROVIDERS.find((p) => p.id === this.provider),
-      locked =
-        this.connection || this.pending || this.authBusy || this.restoring,
-      disabled =
-        this.pending || this.authBusy || this.restoring ? "disabled" : "";
-    $("#ai-settings-dialog").innerHTML =
-      `<div class="modal-header"><h2 id="ai-settings-title">AI accounts and models</h2>${button("Done", "settings-close")}</div><div class="modal-body"><details id="ai-connection-details" open><summary>Connection and model</summary><p>Configure this once, then use AI Assistant for conversations and direct app operations. Enter your API key once. PlasmidCraft saves your provider, key and selected model on this computer and reconnects automatically when the app starts. No prompt or DNA is sent during reconnect.</p><p class="analysis-note">API keys use the provider’s API billing. ChatGPT login uses eligible account access; Other providers use API keys.</p><details id="ai-account-details" ${this.accountOpen || this.provider === "chatgpt" ? "open" : ""}><summary>ChatGPT account login</summary>${this.chatGPTPanel()}</details><div class="ai-controls"><label>Provider<select id="ai-provider" ${locked ? "disabled" : ""}>${AI_PROVIDERS.map((p) => `<option value="${p.id}" ${p.id === this.provider ? "selected" : ""}>${e(p.name)}</option>`).join("")}</select></label><label>API base URL<input id="ai-endpoint" value="${e(this.endpoint)}" ${this.provider !== "compatible" || locked ? "disabled" : ""}></label>${this.provider === "chatgpt" ? this.chatGPTModelControl(disabled) : this.apiModelControl(disabled)}${!this.connection && this.provider !== "chatgpt" ? `<label>API key<input id="ai-key" type="password" autocomplete="off" spellcheck="false" ${!this.api.platform.desktop ? "disabled" : ""}></label>` : ""}</div>${!this.connection && this.provider !== "chatgpt" ? `<label class="check-label"><input id="ai-remember" type="checkbox" ${this.remember ? "checked" : ""} ${disabled}>Remember this connection on this computer</label>` : ""}<div class="wf-actions">${button(this.remember ? "Save and connect" : "Connect for this session", "connect", this.api.platform.desktop && !locked && this.provider !== "chatgpt" ? "" : "disabled")}${button(this.provider === "chatgpt" ? "Disconnect assistant (keep saved session)" : "Disconnect for now", "disconnect", this.connection && !disabled ? "" : "disabled")}${button(this.provider === "chatgpt" ? "Test model (uses plan quota)" : "Test connection (small API request)", "test", this.connection && !disabled && (this.provider !== "chatgpt" || this.connection.planEnabled) ? "" : "disabled")}${this.savedConnection ? button("Forget saved connection", "forget", disabled) : ""}${provider.dashboard ? button("Open provider API-key page", "dashboard") : ""}</div><p id="ai-connection-status">${this.connection ? `${this.provider === "chatgpt" ? `ChatGPT account: ${e(this.accounts.find((a) => a.id === this.connection.accountId)?.label || this.connection.accountId)} · ${this.connection.planEnabled ? "Plan permission granted. Choose a model." : "Plan permission missing; reauthorize before use."}` : `Configured: ${e(this.connection.provider)} at ${e(this.connection.endpoint)}. ${this.connection.remembered ? " Saved on this computer." : " Session only."} Sending a request verifies credentials/model access.`}` : this.api.platform.desktop ? (this.savedConnection ? "Disconnected for now. The saved API connection will reconnect at next app launch; use Forget saved connection to remove it." : "Enter your API key and choose Save and connect. The connection will be restored automatically on later launches.") : "Development UI preview. Open the packaged desktop app to connect a provider."}</p></details><p class="analysis-note">${e(this.connectionNotice)}</p><p role="status">${this.restoring ? "Restoring saved AI connection…" : this.pending ? "Waiting for provider…" : ""}</p><p class="modal-error" role="alert">${e(this.error)}</p>${this.authBusy || this.pending ? button("Cancel sign-in / request", "cancel") : ""}</div>`;
+    $("#ai-settings-dialog").innerHTML = connectionSettings(this, {e, button, providers: AI_PROVIDERS});
     if ($("#ai-key")) $("#ai-key").value = key;
     prepareFloatingDialogHeader($("#ai-settings-dialog"));
   }
@@ -479,15 +484,9 @@ export class AiUI {
     }
   }
   chatGPTPanel() {
-    const disabled =
-      this.pending ||
-      this.authBusy ||
-      this.restoring ||
-      !this.api.platform.desktop
-        ? "disabled"
-        : "";
-    return `<section class="data-card" id="chatgpt-account-panel"><h3>Use your ChatGPT account</h3><p>Sign in on OpenAI’s website and authorize PlasmidCraft. Eligible accounts can use their ChatGPT plan without an API key. Availability, models and plan limits are controlled by OpenAI. No plasmid data is sent during sign-in.</p><div class="wf-actions">${button("Continue with ChatGPT", "chatgpt-new", disabled)}</div><label>Saved ChatGPT registration<select id="ai-chatgpt-account" ${disabled}><option value="">Add an account…</option>${this.accounts.map((a) => `<option value="${e(a.id)}" ${a.id === this.accountId ? "selected" : ""}>${e(a.label)}${a.savedSession ? "" : " · sign-in may be needed"}</option>`).join("")}</select></label><div class="wf-actions">${button("Use saved session", "chatgpt-use", this.accountId && !disabled ? "" : "disabled")}${button("Sign in again / grant plan access", "chatgpt-reauth", this.accountId && !disabled ? "" : "disabled")}${button("Sign out selected account", "chatgpt-out", this.accountId && !disabled ? "" : "disabled")}${button("Reload active account models", "chatgpt-models", this.connection?.provider === "chatgpt" && !disabled ? "" : "disabled")}</div><p id="chatgpt-account-status">${e(this.authStatus || this.chatNotice || "The last-used ChatGPT account reconnects automatically when the app starts. Sessions are saved on this computer and renewed when needed.")}</p></section>`;
+    return chatGPTAccountSection(this, {e, button});
   }
+
   invalidateApiModels() {
     clearTimeout(this.modelTimer);
     this.modelEpoch++;
@@ -960,6 +959,11 @@ export class AiUI {
         return;
       }
       if (action === "connect") {
+        if (this.remember && !this.model.trim()) {
+          $("#ai-model")?.scrollIntoView({ block: "center" });
+          $("#ai-model")?.focus();
+          throw new Error("Choose an available model below, then save and connect.");
+        }
         this.modelEpoch++;
         clearTimeout(this.modelTimer);
         this.modelLoading = false;

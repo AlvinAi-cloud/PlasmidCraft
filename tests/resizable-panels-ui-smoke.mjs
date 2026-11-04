@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {fixturePage,chromium,testOutput} from './ui-browser.mjs';
+const browser=await chromium.launch({headless:true});const page=await fixturePage(browser,{viewport:{width:1440,height:1000}});
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+try{
+ await page.goto(process.env.PLASMIDCRAFT_URL||'http://127.0.0.1:4317');await page.locator('#plasmid-map').waitFor();
+ await page.getByRole('button',{name:'Add Feature',exact:true}).click();
+ const dialog=page.locator('#modal'),handle=dialog.getByRole('button',{name:'Resize tool window'});
+ await handle.waitFor();
+ const before=await dialog.boundingBox(),headingBefore=await dialog.locator('h2').boundingBox();
+ const grip=await handle.boundingBox();
+ await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);await page.mouse.down();await page.mouse.move(grip.x+grip.width/2-130,grip.y+grip.height/2-90,{steps:12});await page.mouse.up();
+ const after=await dialog.boundingBox(),headingAfter=await dialog.locator('h2').boundingBox();
+ assert.ok(after.width<before.width-90&&after.height<before.height-60,'Dragging resizes both dimensions');
+ assert.ok(headingAfter.height<headingBefore.height,'Rendered text becomes smaller');
+ assert.ok(Number(await dialog.evaluate(el=>el.style.getPropertyValue('--floating-scale')))>=0.8);
+ await page.screenshot({path:testOutput('resized-annotation-panel.png')});
+ await page.locator('#annotation-name').fill('Preserved while resizing');
+ await handle.focus();await page.keyboard.press('ArrowRight');assert.ok((await dialog.boundingBox()).width>after.width+5);
+ await handle.dblclick();assert.ok(Math.abs((await dialog.boundingBox()).width-before.width)<3,'Reset restores normal size');
+ assert.equal(await page.locator('#annotation-name').inputValue(),'Preserved while resizing');
+ await dialog.locator('[data-action="close-modal"]').last().click();
+ await page.getByRole('button',{name:'AI',exact:true}).click();
+ await page.locator('#app-ai-menu [data-command="ai-settings"]').click();
+ const settings=page.locator('#ai-settings-dialog'),settingsHandle=settings.getByRole('button',{name:'Resize tool window'});
+ const g=await settingsHandle.boundingBox();await page.mouse.move(g.x+12,g.y+12);await page.mouse.down();await page.mouse.move(g.x-140,g.y-150,{steps:8});await page.mouse.up();
+ const sb=await settings.boundingBox(),done=await settings.locator('[data-ai="settings-close"]').boundingBox();
+ assert.ok(done.y+done.height<=sb.y+sb.height,'Done remains reachable after resizing settings');
+ assert.ok(await settings.locator('.modal-body').evaluate(el=>getComputedStyle(el).overflowY==='auto'));
+ await settings.locator('[data-ai="settings-close"]').click();
+ await page.getByRole('button',{name:'Tools',exact:true}).click();
+ assert.match(await page.locator('[data-command="design-gibson"]').first().textContent(),/Gibson\/HiFi/);
+ await page.locator('#app-tools-menu [data-command="assembly-workbench"]').click();
+ assert.equal(await page.locator('.assembly-product-settings legend').textContent(),'Product name');
+ await page.locator('#asm-name').fill('Resized workflow product');assert.equal(await page.locator('#asm-name').inputValue(),'Resized workflow product');
+ assert.deepEqual(errors,[]);
+ console.log('Resize/scale/reset/keyboard checks, Product name grouping and Gibson/HiFi label passed.');
+}finally{await browser.close();}

@@ -1,10 +1,10 @@
-# PlasmidCraft 0.42 release guide
+# PlasmidCraft 0.5 release guide
 
-Release version: **0.42.0**. Display name: **PlasmidCraft**. Application identifier: `org.plasmidcraft.desktop`. Native DNA documents use format version 3; protein documents use format version 1. Keep `.pcraft` as the full editable document.
+Release version: **0.5.0**. Display name: **PlasmidCraft**. Application identifier: `org.plasmidcraft.desktop`. Native DNA documents use format version 3; protein documents use format version 1. Keep `.pcraft` as the full editable document.
 
-## Test installers
+## Installers
 
-This package is a test release. There is no Developer ID or Windows publisher signing identity configured. Mac apps carry ad-hoc signatures to protect bundle integrity, but they are not notarized. Windows executables are unsigned. Checksums identify the supplied files; they do not establish a trusted publisher.
+Version 0.5 is a public release. There is no Developer ID or Windows publisher signing identity configured. Mac apps carry ad-hoc signatures to protect bundle integrity, but they are not notarized. Windows executables are unsigned. Checksums identify the supplied files; they do not establish a trusted publisher.
 
 For Mac testing, open the matching DMG, drag the app to Applications, then launch it. If macOS blocks an app you have independently verified, use the app-specific **Open Anyway** control in System Settings → Privacy & Security. Do not disable Gatekeeper globally. On Windows, verify the source and hash before making any app-specific SmartScreen decision. Organizations may prohibit unsigned applications.
 
@@ -14,7 +14,7 @@ Keep your previous working app until you have verified the new version on your c
 
 ## Linux Debian package
 
-Install `PlasmidCraft-0.42.0-Linux-amd64.deb` with `sudo apt install ./PlasmidCraft-0.42.0-Linux-amd64.deb`. The Linux workflow verifies package version and architecture, installs it with APT and checks native startup under Xvfb. Other distributions require their own compatible packaging.
+Install `PlasmidCraft-0.5.0-Linux-amd64.deb` with `sudo apt install ./PlasmidCraft-0.5.0-Linux-amd64.deb`. The Linux workflow verifies package version and architecture, installs it with APT and checks native startup under Xvfb. Other distributions require their own compatible packaging.
 
 ## Native builds
 
@@ -32,16 +32,16 @@ Native macOS outputs are under `src-tauri/target/TARGET/release/bundle/macos/`; 
 
 **Launch PlasmidCraft.command** is a macOS source-checkout helper: it opens an existing app build or starts development when Node and the prerequisites are available. Installed users open the application directly.
 
-## Signing a public Mac release
+## Apple Developer ID signing and notarization
 
 Obtain an Apple Developer account and Developer ID Application certificate, install it securely on the build Mac, and verify it with `security find-identity -v -p codesigning`. Configure `APPLE_SIGNING_IDENTITY` for Tauri. Configure notarization using the supported Apple ID/app-specific password/team ID or App Store Connect API-key variables in [Tauri's signing guide](https://v2.tauri.app/distribute/sign/macos/). Do not commit certificates, passwords or keys.
 
 Rebuild **both architectures** with the signing/notarization configuration. Verify the resulting app with `codesign --verify --deep --strict --verbose=2`, check Gatekeeper with `spctl --assess --type execute --verbose=4`, and validate the notarization staple with `xcrun stapler validate`. For a separately created DMG, sign/notarize/staple that final DMG too; do not assume an app signature signs the disk image. Test a freshly downloaded artifact on another Mac. Generate new checksums after all signing/stapling changes.
 
-## Signing a public Windows release
+## Windows publisher signing
 
 Obtain a trusted code-signing certificate/service and configure Tauri's Windows signing options (certificate thumbprint and timestamp service, or a custom signing command for the chosen service). See [Tauri's Windows signing guide](https://v2.tauri.app/distribute/sign/windows/). Rebuild so both app and installer receive the intended signatures; verify Authenticode and timestamp on Windows with `Get-AuthenticodeSignature` and the Windows SDK's `signtool verify /pa /v`. Store credentials in protected CI secrets, never source. Recalculate checksums after signing. A signature does not guarantee immediate SmartScreen reputation.
 
 ## Verified release workflow
 
-Pushing a `vX.Y.Z` tag matching `package.json` starts **Publish verified release**. It waits for successful Desktop builds and Linux Debian package workflows for that exact commit on main, verifies the source inventory and expected installer artifacts, and uploads installers, source ZIP, checksums and a build report to a draft. Only a complete upload is published as a pre-release. Failed checks leave the release unpublished. Version tags and published assets should remain immutable; corrections use a new version.
+Pushing a `vX.Y.Z` tag matching `package.json` starts **Publish verified release**. It waits for successful Desktop builds and Linux Debian package workflows for that exact commit on main, verifies the source inventory and expected installer artifacts, and uploads installers, source ZIP, checksums and a build report to a draft. Only a complete upload is published as a regular public release and marked latest. Failed checks leave the release unpublished. Version tags and published assets should remain immutable; corrections use a new version.

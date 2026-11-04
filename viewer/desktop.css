@@ -3249,3 +3249,54 @@ button.alignment-base:disabled {
 .ai-attachment-chips { display: flex; flex-wrap: wrap; gap: 4px; max-height: 60px; overflow-y: auto; }
 .ai-attachment-chips:empty { display: none; }
 .ai-attachment-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid #aacdbc; border-radius: 12px; background: #e4f0e9; padding: 3px 8px; color: #235941; font: inherit; font-size: 12px; cursor: pointer; }
+
+#document-name[role="button"], [data-rename-plasmid] { cursor: text; }
+@media(min-width:701px){.ai-panel{width:324px;min-width:270px;max-width:37.8vw;}}
+#plasmid-map [data-rename-plasmid] { pointer-events: all; cursor: text; }
+#plasmid-map text[data-rename-plasmid] { pointer-events: none; }
+
+.map-name-editor { position:fixed; z-index:10000; height:36px; box-sizing:border-box; text-align:center; background:white; border:2px solid #397b66; border-radius:5px; box-shadow:0 2px 8px #0002; font-size:17px; }
+
+.map-name-editor { margin:0; transform:none; padding-inline:8px; }
+input.map-name-editor { max-width:none; min-width:0; }
+/* Ported account-dialog layout from RDataCraft's pc_ai_connections_ui. */
+#ai_connection_dialog section { border-top:1px solid var(--line,#d7e3dd); padding-top:14px; margin-top:16px; }
+#ai_connection_dialog h3 { font-size:1.1rem; margin:0 0 10px; }
+.ai-connection-actions { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 14px; }
+#ai_connection_notice { padding:10px 12px; background:#edf5f0; border-radius:7px; min-height:40px; white-space:pre-wrap; }
+#ai_connection_dialog input,#ai_connection_dialog select { font-size:inherit; }
+#ai_connection_dialog [hidden] { display:none!important; }
+#ai_connection_dialog > p { margin:12px 0; }
+#ai_connection_dialog > section > label,#chatgpt-account-panel > label { display:flex; flex-direction:column; gap:6px; margin:12px 0; }
+#ai_connection_dialog .ai-connection-types { border:0; padding:0; margin:18px 0 8px; display:flex; flex-wrap:wrap; gap:12px 24px; }
+#ai_connection_dialog .ai-connection-types legend { font-weight:600; margin-bottom:8px; }
+#ai_connection_dialog .ai-connection-types label { display:flex; align-items:center; gap:8px; margin:0; font-weight:400; }
+#ai_connection_dialog #ai-api-model-control > label { margin-bottom:10px; }
+#ai_connection_dialog #ai-api-model-control > label:first-child { display:flex; flex-direction:column; gap:6px; }
+#ai-settings-dialog .modal-footer { border-top:1px solid var(--line); padding:12px 20px; display:flex; justify-content:flex-end; flex-shrink:0; }
+#ai-settings-dialog .modal-body { overflow-y:auto; min-height:0; }
+#ai-connect-primary { background:var(--accent); border-color:var(--accent); color:white; }
+#ai_connection_dialog input[type="radio"],#ai_connection_dialog input[type="checkbox"] { width:auto; height:auto; min-width:0; min-height:0; margin:0; padding:0; flex:0 0 auto; }
+#ai_connection_dialog .ai-connection-types label { flex:0 0 auto; white-space:nowrap; }
+#ai_connection_dialog label.check-label { display:flex; flex-direction:row; align-items:center; justify-content:flex-start; gap:8px; }
+#ai_connection_dialog #chatgpt-account-panel { padding:0; border:0; background:transparent; }
+/* End preparation is a separate two-row group, outside wrapping form controls. */
+.assembly-end-options { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin:14px 0; padding:12px 16px 16px; min-width:0; border:1px solid var(--line); border-radius:6px; background:var(--surface-soft); }
+.assembly-end-options legend { padding:0 6px; color:var(--text-secondary); font-size:13.5px; font-weight:600; }
+.wf-pane .assembly-end-options > label { display:grid; grid-template-columns:16px minmax(0,1fr); align-items:start; column-gap:10px; margin:0; padding:3px 0; white-space:normal; min-width:0; }
+.wf-pane .assembly-end-options input[type="checkbox"] { appearance:auto; width:16px; height:16px; min-width:16px; margin:3px 0 0; padding:0; accent-color:var(--accent); }
+.assembly-end-options label > span { display:block; min-width:0; line-height:1.55; white-space:normal; overflow-wrap:anywhere; color:var(--ink); }
+.assembly-product-settings { margin:14px 0; padding:12px 16px 16px; min-width:0; border:1px solid var(--line); border-radius:6px; background:var(--surface-soft); }
+.assembly-product-settings legend { padding:0 6px; color:var(--text-secondary); font-size:13.5px; font-weight:600; }
+.assembly-product-settings #asm-name { width:100%; max-width:none; box-sizing:border-box; }
+.floating-dialog > :not(.dialog-resize-handle) { zoom:var(--floating-scale,1); }
+.floating-dialog.user-sized-dialog { box-sizing:border-box; overflow:hidden; }
+.floating-dialog.user-sized-dialog > #modal-content,
+.floating-dialog.user-sized-dialog > .annotation-review-content,
+.floating-dialog.user-sized-dialog > .orf-review-content { height:var(--floating-logical-height); max-height:var(--floating-logical-height); }
+.floating-dialog.user-sized-dialog .modal-body { flex:1 1 auto; min-height:0; overflow:auto; }
+.floating-dialog .modal-footer { padding-right:32px; }
+.floating-dialog > .dialog-resize-handle { position:absolute; bottom:1px; right:1px; width:24px; height:24px; margin:0; padding:0; border:0; background:transparent; color:var(--muted); font-size:15px; line-height:24px; cursor:nwse-resize; touch-action:none; z-index:5; }
+.floating-dialog > .dialog-resize-handle:hover { color:var(--accent); }
+#ai-settings-dialog.floating-dialog .modal-footer { padding-right:36px; }
+.assembly-product-settings > .wf-controls { padding:0; margin:12px 0 0; border:0; background:transparent; }

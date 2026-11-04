@@ -98,6 +98,16 @@ try {
   await page.locator("#plasmid-map").waitFor();
   await load(source);
   await annotationSearch();
+  const reviewButton=page.locator('[data-wf-action="library-review-map"]');
+  assert.equal(await reviewButton.evaluate(el=>el.classList.contains('primary')),true);
+  assert.notEqual(await reviewButton.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
+  await page.locator('[data-wf-action="library-select-none"]').click();
+  await page.locator('[data-wf-action="library-review-map"]').click();
+  assert.equal(await page.locator('#annotation-review-dialog').isVisible(),true);
+  assert.equal(await page.locator('#annotation-review-dialog input:checked').count(),0);
+  assert.equal(await page.locator('#feature-count').textContent(),'0');
+  await command('feature-libraries');
+  await page.locator('[data-wf-action="library-select-new"]').click();
   await page.locator('[data-wf-action="library-select-close"]').click();
   assert.equal(
     await page.locator("#library-variant-matches input:checked").count(),
@@ -107,7 +117,8 @@ try {
   assert.equal(await page.locator("#dirty-indicator").isHidden(), true);
   assert.equal(await page.locator("#undo-button").isDisabled(), true);
   checks++;
-  await tab("map");
+  await page.locator('[data-wf-action="library-review-map"]').click();
+  assert.equal(await page.locator('#view-tabs [data-view="map"]').getAttribute("class").then(value=>value.includes("active")),true);
   const panel = page.locator("#annotation-review-dialog");
   assert.equal(await panel.isVisible(), true);
   assert.match(

@@ -104,7 +104,7 @@ export const TOOL_MENUS = {
       ],
       [
         "design-gibson",
-        "Design Gibson Cloning…",
+        "Design Gibson/HiFi Cloning…",
         "Design Gibson / HiFi overlaps and primers",
         "dna",
       ],
