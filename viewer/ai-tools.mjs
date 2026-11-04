@@ -1,3 +1,4 @@
+export const MAX_AI_TEMPLATES = 8;
 import { replaceGene } from "./gene-replacement.mjs";
 import { executeComputation } from "./ai-custom-tools.mjs";
 import { documentNotes } from "./document-notes.mjs";
@@ -39,6 +40,7 @@ optimize_codons {featureId,host:"organism ID",secondHost:null,hostWeight:0.5}: u
 assemble {method:"gibson"|"golden",name,parts:[{source:"working" or an attached template ID,start,end,reverse:false,label}],overlap:30,enzyme:"BsaI"}: 2–8 ordered regions from the working copy and explicitly attached templates; local primer, junction and circular assembly verification. Do not guess unavailable vector or insert sequences.
 run_code {code}: execute a synchronous JavaScript FUNCTION BODY locally on input.document, input.templates (explicitly attached) and input.selection. Standard JavaScript/Math/JSON only; no fetch, filesystem, DOM, Node, imports or promises. 64 MB heap, 5-second CPU limit. Return {documents:[], reports:[{title,text,columns:["Column"],rows:[["value"]]}]}. Computed documents need name, sequence, topology, features and primers; use {...input.document,name:"variant",...} when preserving metadata, remap features/primers if the sequence changes. These internal feature.segments use ZERO-BASED half-open JavaScript indices. Up to eight 40,000-base documents and twenty reports (2,000 rows each). Use this for novel sequence scans, custom scoring, sequence libraries, designs or analyses absent from menus. Reports are displayed locally and returned to you only if DNA sharing is enabled.
 cloud_compute {task}: fallback when local JavaScript is insufficient, needs Python libraries, or a local computation failed. Available only when cloudFallback is true. Uses provider-hosted Python and returns the same validated documents/reports schema. Explain why cloud is needed in task. Do not use cloud merely for simple work that run_code can do.
+read_dna {source:"working" or a retained attached template ID,start:1,end:100}: retrieve exact DNA from the local conversation context. Coordinates are 1-based inclusive; omit start/end for the complete sequence. Previously attached plasmids remain available on later turns even after their checkboxes clear or their editor tabs close. Sequence may be omitted from a follow-up prompt to reduce repeated data; use read_dna or inspect_cds when exact bases/residues are needed. Never ask the user to reattach a plasmid already present in templates.
 Only these tools exist. You can also reason about other design tasks and use create_dna to construct your own explicit sequence. A plain conversational answer uses operations:[] and continue:false. Tool results may omit DNA because sharing is off. Use tool summaries and IDs without requesting secrets or omitted data. Each turn's request is authorization for relevant operations on the private working copy; it never overwrites the user's original or saves a file automatically.`;
 const clone = (source) =>
   source ? parseProject(serializeProject(source)) : null;
@@ -161,11 +163,11 @@ export class ConnectedWorkspace {
     this.hosts = hosts;
     this.selection = selection;
     if (
-      templates.length > 2 ||
+      templates.length > MAX_AI_TEMPLATES ||
       templates.some((r) => r.trace || r.sequence.length > 40000)
     )
       throw new Error(
-        "Choose at most two additional DNA templates, each at most 40,000 bases.",
+        `Choose at most ${MAX_AI_TEMPLATES} additional DNA templates, each at most 40,000 bases.`,
       );
     this.templates = new Map(templates.map((r) => [r.id, clone(r)]));
     this.changed = false;
@@ -174,9 +176,9 @@ export class ConnectedWorkspace {
     this.sourceName = source?.name || "New plasmid";
     this.sourceDescription = documentNotes(source || {}).description;
   }
-  context() {
+  context({ includeDna = this.includeDna } = {}) {
     const context = aiContext(this.draft, {
-      includeDna: this.includeDna,
+      includeDna,
       selection: this.selection,
     });
     if (context.document) {
@@ -198,7 +200,7 @@ export class ConnectedWorkspace {
       codonHosts: this.hosts,
       templates: [...this.templates].map(([id, r]) => ({
         id,
-        ...aiContext(r, { includeDna: this.includeDna }).document,
+        ...aiContext(r, { includeDna }).document,
       })),
     };
   }
@@ -234,6 +236,18 @@ export class ConnectedWorkspace {
       return { start: a.start - 1, end: a.end };
     };
     if (tool === "inspect") detail = "Inspected working document";
+    else if (tool === "read_dna") {
+      const record = !args.source || args.source === "working"
+        ? requireDraft() : this.templates.get(args.source);
+      if (!record) throw new Error("Choose working or a retained attached plasmid ID.");
+      const range = interval({ start: args.start ?? 1, end: args.end ?? record.sequence.length }, record);
+      const sequence = range.start < range.end
+        ? record.sequence.slice(range.start, range.end)
+        : record.sequence.slice(range.start) + record.sequence.slice(0, range.end);
+      extra = { source: args.source || "working", name: record.name, start: range.start + 1, end: range.end,
+        ...(this.includeDna ? { sequence } : { sequenceSharing: "disabled" }) };
+      detail = `Read ${record.name} bases ${range.start + 1}–${range.end}`;
+    }
     else if (tool === "inspect_cds") {
       const record = requireDraft(),
         f = feature(record, args.featureId),

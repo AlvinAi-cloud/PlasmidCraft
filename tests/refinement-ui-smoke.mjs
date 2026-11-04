@@ -220,34 +220,14 @@ try {
   await screenshot("ai-accounts-page");
   checks++;
   await page.locator('[data-ai="settings-close"]').click();
-  await page.locator('[data-ai="navigate-external"]').click();
-  assert.equal(await page.locator("#ai-key").isVisible(), false);
-  assert.equal(await page.locator('[data-ai="copy"]').isVisible(), true);
-  assert.equal(await page.locator('[data-ai="send"]').isVisible(), false);
-  await page.locator("#ai-goal").fill("Review these synthetic annotations");
-  await page.locator('[data-ai="copy"]').click();
-  assert.match(
-    await page.evaluate(() => window.__copied),
-    /Review these synthetic annotations/,
-  );
-  await screenshot("ai-external-page");
-  checks++;
-  assert.equal(await page.locator("#ai-response").isVisible(), true);
-  assert.equal(await page.locator("#ai-design-section").isVisible(), true);
-  await page.locator('[data-ai="navigate-design"]').click();
-  assert.equal(
-    await page.locator("#ai-goal").inputValue(),
-    "Review these synthetic annotations",
-  );
+  assert.equal(await page.locator('[data-command="ai-external"], .ai-section-nav').count(), 0);
+  assert.equal(await page.locator('[data-ai="send"]').isVisible(), true);
   await page.setViewportSize({ width: 760, height: 650 });
-  assert.equal(
-    await page.locator('[data-ai="navigate-design"]').isVisible(),
-    true,
-  );
+  assert.equal(await page.locator('#ai-panel-header').isVisible(), true);
   assert.deepEqual(errors, []);
   checks++;
   console.log(
-    `${checks} refinement UI checks passed: packed CDS lanes, linked residue/DNA selection, copy/export choices, all-library deduplication and separate AI pages.`,
+    `${checks} refinement UI checks passed: packed CDS lanes, linked residue/DNA selection, copy/export choices, all-library deduplication and a single connected AI workspace.`,
   );
 } finally {
   await browser.close();

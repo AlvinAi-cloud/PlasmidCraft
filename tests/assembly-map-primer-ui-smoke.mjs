@@ -99,7 +99,6 @@ try {
     await page.locator("#ai-live-context").textContent(),
     /selected bases 211–390/,
   );
-  await page.locator('[data-ai="navigate-design"]').click();
   await page
     .locator("#ai-goal")
     .fill("Review the selected promoter and suggest checks.");

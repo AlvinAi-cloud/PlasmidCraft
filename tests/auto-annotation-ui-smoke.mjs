@@ -141,15 +141,13 @@ try {
   assert.equal(await page.locator("#library-select option").count(), 4);
   checks++;
   await page.locator("#ai-assistant-button").click();
-  await page.locator('[data-ai="navigate-external"]').click();
-  await page.locator("#ai-task").selectOption({ label: "Design plasmid" });
-  assert.match(await page.locator("#ai-goal").inputValue(), /host organism/);
-  await page.locator("#ai-task").selectOption({ label: "Other tasks" });
-  assert.match(await page.locator("#ai-goal").inputValue(), /another task/);
+  assert.equal(await page.locator('#ai-task, [data-ai="navigate-external"]').count(), 0);
+  await page.locator('#ai-goal').fill('Design a plasmid using these annotations');
+  assert.equal(await page.locator('#ai-goal').inputValue(), 'Design a plasmid using these annotations');
   checks++;
   assert.deepEqual(errors, []);
   console.log(
-    `${checks} auto-annotation UI checks passed: feature/dialog/menu entry points, library scope, case-insensitive duplicate merging, existing annotations, apply/undo, 1334-entry import and AI starting points.`,
+    `${checks} auto-annotation UI checks passed: feature/dialog/menu entry points, library scope, case-insensitive duplicate merging, existing annotations, apply/undo, 1334-entry import and the single AI workspace.`,
   );
 } finally {
   await browser.close();

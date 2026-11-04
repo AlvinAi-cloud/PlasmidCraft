@@ -208,7 +208,7 @@ export class WholeAlignmentUI {
           `${i + 1}: ${p.query.name} → ${p.reference.name}`,
         ]),
         this.reportIndex,
-      )}</div>${stale ? '<div class="notice">Reference changed. This report shows its recorded DNA snapshots, not the current sequence.</div>' : ""}<div class="operation-counts"><span>Identity<strong>${r.identity.toFixed(2)}%</strong></span><span>Query strand<strong>${r.strand === 1 ? "Forward" : "Reverse complement"}</strong></span><span>Oriented offset<strong>${r.offset} bases</strong></span><span>Differences<strong>${r.mismatches} substitutions · +${r.inserted}/−${r.deleted} bases</strong></span></div>${r.touchedBand ? '<div class="notice">The path touches the search-band boundary. Increase the band before interpreting this alignment.</div>' : ""}${r.alternatives.length ? '<div class="notice">Equivalent origins/orientations or tied placements exist. Inspect repeats and use manual controls to choose the intended representation.</div>' : ""}${r.searchLimited ? '<div class="notice">Some candidate searches were limited or failed. Use a smaller band or manual alignment to inspect alternatives.</div>' : ""}<p class="analysis-note">Reference: ${e(report.reference.name)} (${report.reference.sequence.length} bp). Query: ${e(report.query.name)} (${report.query.sequence.length} bp). ${r.ambiguous} columns contain uncertain DNA. CIGAR ${e(r.cigar.slice(0, 350))}${r.cigar.length > 350 ? "…" : ""}. Gap penalties: opening 5, extension 1; matches +2, mismatches −3.</p><div class="wf-actions">${b("Use reported orientation / offset", "settings")}${b("Create query copy with features + changes", "annotated", stale ? "disabled" : "")}${b("Create oriented query copy", "copy")}${b("Export whole-plasmid report", "export")}${b("Import whole-plasmid report", "import")}${b("Remove report", "remove")}</div>${navigation}<div class="alignment-display wf-scroll">${blocks.join("")}</div><div class="wf-actions">${b("Previous columns", "prev", this.page ? "" : "disabled")}${b("Next columns", "next", start + 200 < r.columns ? "" : "disabled")}</div><div class="data-card wf-scroll"><table class="data-table" id="whole-differences"><thead><tr><th>Difference</th><th>Reference base / boundary</th><th>Length</th><th>Inspect</th></tr></thead><tbody>${
+      )}</div>${stale ? '<div class="notice">Reference changed. This report shows its recorded DNA snapshots, not the current sequence.</div>' : ""}<div class="operation-counts"><span>Identity<strong>${r.identity.toFixed(2)}%</strong></span><span>Query strand<strong>${r.strand === 1 ? "Forward" : "Reverse complement"}</strong></span><span>Oriented offset<strong>${r.offset} bases</strong></span><span>Differences<strong>${r.mismatches} substitutions · +${r.inserted}/−${r.deleted} bases</strong></span></div>${r.touchedBand ? '<div class="notice">The path touches the search-band boundary. Increase the band before interpreting this alignment.</div>' : ""}${r.alternatives.length ? '<div class="notice">Equivalent origins/orientations or tied placements exist. Inspect repeats and use manual controls to choose the intended representation.</div>' : ""}${r.searchLimited ? '<div class="notice">Some candidate searches were limited or failed. Use a smaller band or manual alignment to inspect alternatives.</div>' : ""}<p class="analysis-note">Reference: ${e(report.reference.name)} (${report.reference.sequence.length} bp). Query: ${e(report.query.name)} (${report.query.sequence.length} bp). ${r.ambiguous} columns contain uncertain DNA. CIGAR ${e(r.cigar.slice(0, 350))}${r.cigar.length > 350 ? "…" : ""}. Gap penalties: opening 5, extension 1; matches +2, mismatches −3.</p><div class="wf-actions">${b("Use reported orientation / offset", "settings")}${b("Transfer annotations to query copy", "transfer", stale ? "disabled" : "")}${b("Create query copy with features + changes", "annotated", stale ? "disabled" : "")}${b("Create oriented query copy", "copy")}${b("Export whole-plasmid report", "export")}${b("Import whole-plasmid report", "import")}${b("Remove report", "remove")}</div>${navigation}<div class="alignment-display wf-scroll">${blocks.join("")}</div><div class="wf-actions">${b("Previous columns", "prev", this.page ? "" : "disabled")}${b("Next columns", "next", start + 200 < r.columns ? "" : "disabled")}</div><div class="data-card wf-scroll"><table class="data-table" id="whole-differences"><thead><tr><th>Difference</th><th>Reference base / boundary</th><th>Length</th><th>Inspect</th></tr></thead><tbody>${
         differences
           .map(
             (d) =>
@@ -389,17 +389,20 @@ export class WholeAlignmentUI {
       this.strand = report.result.strand;
       this.offset = report.result.offset;
       this.circular = report.options.circular;
-    } else if (key === "annotated") {
-      const record = annotatedQueryCopy(doc, report);
+    } else if (key === "annotated" || key === "transfer") {
+      const markDifferences = key === "annotated";
+      const record = annotatedQueryCopy(doc, report, { markDifferences });
       const inheritedIds = new Set(doc.features.map((f) => f.id));
       const markers = record.features.filter(
         (f) => f.qualifiers?.alignment_operation && !inheritedIds.has(f.id),
       );
       this.api.addRecords([record]);
       this.api.setView("map");
-      if (markers[0]) this.api.showFeature(markers[0].id);
+      if (markDifferences && markers[0]) this.api.showFeature(markers[0].id);
       this.api.toast(
-        `Created query copy with reference features and ${markers.length} difference/uncertainty marker(s). Deletions are marked at their junctions.`,
+        markDifferences
+          ? `Created query copy with reference features and ${markers.length} difference/uncertainty marker(s). Deletions are marked at their junctions.`
+          : "Transferred reference annotations to a new query copy without adding difference markers.",
       );
       return;
     } else if (key === "reference") {

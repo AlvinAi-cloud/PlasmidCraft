@@ -312,3 +312,12 @@ test("CDS edits verify original residue numbering, host codons and final transla
     assert.deepEqual(r, original);
   }
 });
+
+ test("connected workspace accepts multiple explicit templates and enforces the attachment bound", () => {
+  const r = source();
+  const templates = Array.from({ length: 8 }, (_, i) => ({ ...source(), id: `donor-${i}`, name: `Donor ${i}` }));
+  const w = new ConnectedWorkspace(r, { templates, includeDna: true });
+  assert.equal(w.context().templates.length, 8);
+  assert.deepEqual(w.context().templates.map((d) => d.id), templates.map((d) => d.id));
+  assert.throws(() => new ConnectedWorkspace(r, { templates: [...templates, { ...source(), id: "ninth" }] }), /at most 8/);
+});

@@ -523,7 +523,7 @@ export function orientedPlasmidCopy(source, report) {
 }
 
 /** Produce an independent query-sequence document with reference annotations remapped through edits. */
-export function annotatedQueryCopy(source, report) {
+export function annotatedQueryCopy(source, report, { markDifferences = true } = {}) {
   report = cleanComparison(report);
   if (
     source.sequence !== report.reference.sequence ||
@@ -583,13 +583,13 @@ export function annotatedQueryCopy(source, report) {
     throw new Error(
       "Annotation transfer did not reconstruct the aligned query.",
     );
-  const markers = alignmentDifferenceFeatures(report, record.features);
+  const markers = markDifferences ? alignmentDifferenceFeatures(report, record.features) : [];
   record.features.push(...markers);
   record.name = `${report.query.name}_annotated`;
   record.sourceFormat = "Derived DNA";
   record.sourceFile = `${record.name}.pcraft`;
   record.comments.push(
-    `Aligned query copy annotated from ${source.name}; ${edits.length} grouped differences remapped; ${markers.length} difference/uncertainty markers added. Sources preserved.`,
+    `Aligned query copy annotated from ${source.name}; ${edits.length} grouped differences remapped; ${markDifferences ? `${markers.length} difference/uncertainty markers added` : "annotation transfer only, without added difference markers"}. Sources preserved.`,
   );
   if (markers.some((f) => f.qualifiers.alignment_operation[0] === "D"))
     record.comments.push(

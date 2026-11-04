@@ -15,7 +15,7 @@ Choose **File → Open Sequence…**, use the Open toolbar button, or drag a seq
 - The **sequence overview** below Map and Sequence lets you select annotated regions and navigate the document.
 - **View** controls panels and lists. The Inspector describes the selection; Files shows open documents.
 - **Edit** contains annotation and DNA changes, selection copying and undo/redo. Floating tool windows can be moved by their title bars so the map and sequence stay accessible.
-- **Tools** contains the analysis and design workflows, including feature-library management. The toolbar provides two focused dropdowns: **Analyze** for auto annotation, restriction/PCR analysis, alignment and protein analysis, and **Design** for primers, mutagenesis, cloning/assembly, codon optimization and protein-to-DNA. **AI** contains account setup and the internal/external AI workspaces.
+- **Tools** contains the analysis and design workflows, including feature-library management. The toolbar provides two focused dropdowns: **Analyze** for auto annotation, restriction/PCR analysis, alignment and protein analysis, and **Design** for primers, mutagenesis, cloning/assembly, codon optimization and protein-to-DNA. **AI** contains account setup and the connected AI workspace.
 
 ## Make and save an edit
 
@@ -34,7 +34,7 @@ Use **Save PlasmidCraft Document** to save `.pcraft`, which retains the supporte
 | Optimize an annotated coding sequence | Right-click a CDS → codon optimization | [Codon optimization](CODON_OPTIMIZATION.md) |
 | Analyze a protein or submit BLAST | Right-click a CDS → protein analysis or protein BLAST | [Protein analysis and BLAST](PROTEIN_ANALYSIS_AND_BLAST.md) |
 | Import features or auto-annotate | Tools → Feature Libraries… or Auto Annotation… | [Feature libraries and exchange](FEATURE_CATALOG_AND_EXCHANGE.md) |
-| Ask connected AI to work on a copy | AI → Accounts and Models… once; then Internal AI Operations… | [AI connections and operations](AI_ASSISTANT.md) |
+| Ask connected AI to work on a copy | AI → Accounts and Models… once; then AI Assistant… | [AI connections and operations](AI_ASSISTANT.md) |
 
 ## Try the workflow examples
 
@@ -42,9 +42,8 @@ Choose **Help → Load Workflow Examples** for synthetic tutorial inputs demonst
 
 ## Use AI deliberately
 
-Configure a connection through **AI → Accounts and Models…**. Internal AI Operations accepts messages and uses supported local tools to create new unsaved documents with operation summaries and conversation history. Review the DNA-sharing control before sending; internal document-DNA sharing defaults on and remembers your choice. Save resulting documents explicitly.
+Configure a connection through **AI → Accounts and Models…**. The AI Assistant accepts messages and uses supported local tools to create new unsaved documents with operation summaries and conversation history. Sending includes the current working document and retained attachments. Save resulting documents explicitly.
 
-External AI provides prompt preparation and pasted JSON proposal review. It does not require a connected account. See [AI connections and operations](AI_ASSISTANT.md) and [Privacy and local data](../PRIVACY.md).
 
 ## Get more help
 

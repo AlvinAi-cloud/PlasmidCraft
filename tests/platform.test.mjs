@@ -434,7 +434,7 @@ test("native document registrations cover sequence types without taking text-fil
   const nsis = await readFile(new URL("../src-tauri/file-associations/windows.nsh", import.meta.url), "utf8");
   const mime = await readFile(new URL("../src-tauri/file-associations/mime.xml", import.meta.url), "utf8");
   assert.deepEqual(windows.bundle.fileAssociations, []);
-  assert.equal(config.version, "0.41.0");
+  assert.equal(config.version, JSON.parse(await readFile(new URL("../package.json", import.meta.url))).version);
   assert.equal(config.bundle.macOS.infoPlist, "file-associations/Info.plist");
   assert.equal(config.bundle.resources["icons/document.icns"], "document.icns");
   assert.equal(config.bundle.resources["icons/document.ico"], "document.ico");

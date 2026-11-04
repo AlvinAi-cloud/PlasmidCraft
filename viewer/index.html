@@ -268,11 +268,9 @@
           </button>
           <div class="app-menu-popup" id="app-ai-menu" role="menu" hidden>
             <button role="menuitem" data-command="ai-assistant">
-              Internal AI Operations…
+              AI Assistant…
             </button>
-            <button role="menuitem" data-command="ai-external">
-              External AI…
-            </button>
+
             <div class="menu-separator" role="separator"></div>
             <button role="menuitem" data-command="ai-settings">
               Accounts and Models…
@@ -333,7 +331,7 @@
           </div>
         </div>
       </nav>
-      <span class="version-label" id="version-label">0.41.0</span>
+      <span class="version-label" id="version-label">0.42.0</span>
       <button
         class="icon-button"
         id="about-button"
@@ -666,8 +664,8 @@
               aria-label="AI Design Assistant"
               hidden
             >
-              <header class="ai-panel-header">
-                <h2>AI Workspace</h2>
+              <header class="ai-panel-header" id="ai-panel-header">
+                <h2>AI Assistant</h2>
                 <button
                   class="icon-button"
                   data-ai="close"

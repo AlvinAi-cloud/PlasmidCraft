@@ -1,22 +1,19 @@
+import { ConversationAttachments, conversationHistory } from "./ai-conversation.mjs";
 import {
   showFloatingDialog,
   prepareFloatingDialogHeader,
 } from "./floating-dialog.mjs";
 import {
   AI_PROVIDERS,
-  AI_WORKFLOWS,
-  AI_SYSTEM,
-  aiContext,
   aiPrompt,
   aiResponseText,
-  aiProposal,
 } from "./ai.mjs";
 import { recordToken } from "./workflow-common.mjs";
-import { parseFile, exportGenbank, MAX_FILE_BYTES } from "./core.mjs";
 import { parseProject, serializeProject } from "./project.mjs";
 import {
   CONNECTED_SYSTEM,
   ConnectedWorkspace,
+  MAX_AI_TEMPLATES,
   connectedReply,
 } from "./ai-tools.mjs";
 import { CODON_USAGE } from "./codon-usage.mjs";
@@ -67,29 +64,10 @@ function preferenceEndpoint(provider, value) {
   } catch {}
   return fallback;
 }
-const tasks = {
-  review:
-    "Review this plasmid architecture. Flag uncertain annotations and suggest checks.",
-  design:
-    "Help me design a plasmid. Ask about its purpose, host organism, backbone, inserts, expression requirements and cloning method, then propose a design and checks for review.",
-  gibson:
-    "Help plan a Gibson assembly. Identify required fragments, overlaps and PCR checks. Open the Gibson designer for validated simulation.",
-  golden:
-    "Help plan Golden Gate cloning. Check Type IIS sites and overhang requirements. Open the Golden Gate designer.",
-  primers:
-    "Propose PCR primers for the selected region if DNA is included. Explain binding specificity and checks needed.",
-  annotation:
-    "Suggest annotations supported by this sequence. Distinguish hypotheses from known features; open the feature library matcher.",
-  codons:
-    "Help plan single-host or dual-host codon optimization. Ask which organisms and open the codon tool; preserve the protein.",
-  other:
-    "Help me with another task. Ask what I want to accomplish and which sequence or workflow is relevant.",
-};
 export class AiUI {
   constructor(api) {
     this.api = api;
     this.open = false;
-    this.view = "conversation";
     this.settingsOpen = false;
     this.remember = true;
     this.savedConnection = false;
@@ -101,12 +79,11 @@ export class AiUI {
     this.resultDocuments = [];
     this.toolOutputs = [];
     this.attachedIds = new Set();
-    this.historyStore = "plasmidcraft.ai.conversations.v1";
+    this.historyStore = "plasmidcraft.ai.conversation.v2";
+    this.conversationAttachments = new ConversationAttachments();
     this.historyDocId = null;
     this.historyKey = null;
     this.historyEpoch = 0;
-    this.includeHistory = false;
-    this.connectedHistory = true;
     this.connectedIncludeDna = true;
     this.cloudFallback = true;
     this.accountId = "";
@@ -118,7 +95,7 @@ export class AiUI {
         localStorage.getItem("plasmidcraft.ai.preferences") || "null",
       );
       if (saved && AI_PROVIDERS.some((p) => p.id === saved.provider)) {
-        this.connectedIncludeDna = saved.connectedIncludeDna !== false;
+        this.connectedIncludeDna = true;
         this.accountId =
           typeof saved.accountId === "string"
             ? saved.accountId.slice(0, 256)
@@ -130,12 +107,9 @@ export class AiUI {
       }
     } catch {}
     this.goal = "";
-    this.includeDna = false;
-    this.response = "";
     this.prompt = "";
     this.error = "";
     this.connection = null;
-    this.proposal = null;
     this.epoch = 0;
     this.pending = false;
     this.authBusy = false;
@@ -150,7 +124,6 @@ export class AiUI {
     this.modelTimer = null;
     this.chatNotice = "";
     this.accountOpen = false;
-    this.task = "";
     document.addEventListener(
       "pointerdown",
       (event) => {
@@ -163,10 +136,16 @@ export class AiUI {
       },
       true,
     );
+    document.addEventListener("keydown", (event) => {
+      if (event.target.id === "ai-goal" && (event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        event.preventDefault();
+        if (!document.querySelector('[data-ai="send"]')?.disabled) this.action("send");
+      }
+    });
     document.addEventListener("input", (event) => {
       if (!event.target.closest("#ai-workspace, #ai-settings-dialog")) return;
       this.read();
-      if (event.target.id === "ai-response") this.proposal = null;
+      if (event.target.matches("[data-ai-template]")) this.refreshTemplatePicker();
       if (["ai-key", "ai-endpoint"].includes(event.target.id)) {
         this.invalidateApiModels();
         if (!this.modelManual && $("#ai-key")?.value.trim())
@@ -174,10 +153,6 @@ export class AiUI {
       }
     });
     document.addEventListener("change", (event) => {
-      if (event.target.id === "ai-result-file") {
-        this.importAiFiles(event.target.files).catch((error) => { this.error = error.message; this.render(); });
-        return;
-      }
       if (event.target.id === "ai-model-manual") {
         this.read();
         this.modelManual = event.target.checked;
@@ -207,10 +182,6 @@ export class AiUI {
         ).endpoint;
         this.model = "";
         this.render();
-      } else if (event.target.id === "ai-task") {
-        this.read();
-        this.goal = tasks[event.target.value] || this.goal;
-        this.render();
       }
     });
     window.addEventListener("online", () => {
@@ -228,21 +199,10 @@ export class AiUI {
   }
   read() {
     if (!$("#ai-workspace") && !this.settingsOpen) return;
-    for (const key of ["model", "endpoint", "goal", "response"])
+    for (const key of ["model", "endpoint", "goal"])
       if ($("#ai-" + key)) this[key] = $("#ai-" + key).value;
     if ($("#ai-remember")) this.remember = $("#ai-remember").checked;
-    if ($("#ai-dna")) {
-      if ($("#ai-workspace")?.dataset.connected)
-        this.connectedIncludeDna = $("#ai-dna").checked;
-      else this.includeDna = $("#ai-dna").checked;
-    }
-    if ($("#ai-history")) {
-      if ($("#ai-workspace")?.dataset.connected)
-        this.connectedHistory = $("#ai-history").checked;
-      else this.includeHistory = $("#ai-history").checked;
-    }
     this.accountOpen = $("#ai-account-details")?.open ?? this.accountOpen;
-    if ($("#ai-task")) this.task = $("#ai-task").value;
     if (document.querySelector("[data-ai-template]"))
       this.attachedIds = new Set(
         [...document.querySelectorAll("[data-ai-template]:checked")].map(
@@ -377,11 +337,7 @@ export class AiUI {
     )
       this.restoreSavedConnection();
     this.open = true;
-    this.view = mode === "external" ? "external" : "conversation";
-    if (mode === "workflow") this.task = "";
     this.render();
-    if (["response", "external", "workflow"].includes(mode))
-      this.jump(mode === "workflow" ? "design" : mode);
   }
   showSettings(account = false) {
     this.read();
@@ -426,18 +382,20 @@ export class AiUI {
       disabled =
         this.pending || this.authBusy || this.restoring ? "disabled" : "";
     $("#ai-settings-dialog").innerHTML =
-      `<div class="modal-header"><h2 id="ai-settings-title">AI accounts and models</h2>${button("Done", "settings-close")}</div><div class="modal-body"><details id="ai-connection-details" open><summary>Connection and model</summary><p>Configure this once, then use Internal AI Operations for conversations and direct app operations. Enter your API key once. PlasmidCraft saves your provider, key and selected model on this computer and reconnects automatically when the app starts. No prompt or DNA is sent during reconnect.</p><p class="analysis-note">API keys use the provider’s API billing. ChatGPT login uses eligible account access; other website accounts use copy/paste.</p><details id="ai-account-details" ${this.accountOpen || this.provider === "chatgpt" ? "open" : ""}><summary>ChatGPT account login</summary>${this.chatGPTPanel()}</details><div class="ai-controls"><label>Provider<select id="ai-provider" ${locked ? "disabled" : ""}>${AI_PROVIDERS.map((p) => `<option value="${p.id}" ${p.id === this.provider ? "selected" : ""}>${e(p.name)}</option>`).join("")}</select></label><label>API base URL<input id="ai-endpoint" value="${e(this.endpoint)}" ${this.provider !== "compatible" || locked ? "disabled" : ""}></label>${this.provider === "chatgpt" ? this.chatGPTModelControl(disabled) : this.apiModelControl(disabled)}${!this.connection && this.provider !== "chatgpt" ? `<label>API key<input id="ai-key" type="password" autocomplete="off" spellcheck="false" ${!this.api.platform.desktop ? "disabled" : ""}></label>` : ""}</div>${!this.connection && this.provider !== "chatgpt" ? `<label class="check-label"><input id="ai-remember" type="checkbox" ${this.remember ? "checked" : ""} ${disabled}>Remember this connection on this computer</label>` : ""}<div class="wf-actions">${button(this.remember ? "Save and connect" : "Connect for this session", "connect", this.api.platform.desktop && !locked && this.provider !== "chatgpt" ? "" : "disabled")}${button(this.provider === "chatgpt" ? "Disconnect assistant (keep saved session)" : "Disconnect for now", "disconnect", this.connection && !disabled ? "" : "disabled")}${button(this.provider === "chatgpt" ? "Test model (uses plan quota)" : "Test connection (small API request)", "test", this.connection && !disabled && (this.provider !== "chatgpt" || this.connection.planEnabled) ? "" : "disabled")}${this.savedConnection ? button("Forget saved connection", "forget", disabled) : ""}${provider.dashboard ? button("Open provider API-key page", "dashboard") : ""}</div><p id="ai-connection-status">${this.connection ? `${this.provider === "chatgpt" ? `ChatGPT account: ${e(this.accounts.find((a) => a.id === this.connection.accountId)?.label || this.connection.accountId)} · ${this.connection.planEnabled ? "Plan permission granted. Choose a model." : "Plan permission missing; reauthorize before use."}` : `Configured: ${e(this.connection.provider)} at ${e(this.connection.endpoint)}. ${this.connection.remembered ? " Saved on this computer." : " Session only."} Sending a request verifies credentials/model access.`}` : this.api.platform.desktop ? (this.savedConnection ? "Disconnected for now. The saved API connection will reconnect at next app launch; use Forget saved connection to remove it." : "Enter your API key and choose Save and connect. The connection will be restored automatically on later launches.") : "Development UI preview. Open the packaged desktop app to connect a provider."}</p></details><p class="analysis-note">${e(this.connectionNotice)}</p><p role="status">${this.restoring ? "Restoring saved AI connection…" : this.pending ? "Waiting for provider…" : ""}</p><p class="modal-error" role="alert">${e(this.error)}</p>${this.authBusy || this.pending ? button("Cancel sign-in / request", "cancel") : ""}</div>`;
+      `<div class="modal-header"><h2 id="ai-settings-title">AI accounts and models</h2>${button("Done", "settings-close")}</div><div class="modal-body"><details id="ai-connection-details" open><summary>Connection and model</summary><p>Configure this once, then use AI Assistant for conversations and direct app operations. Enter your API key once. PlasmidCraft saves your provider, key and selected model on this computer and reconnects automatically when the app starts. No prompt or DNA is sent during reconnect.</p><p class="analysis-note">API keys use the provider’s API billing. ChatGPT login uses eligible account access; Other providers use API keys.</p><details id="ai-account-details" ${this.accountOpen || this.provider === "chatgpt" ? "open" : ""}><summary>ChatGPT account login</summary>${this.chatGPTPanel()}</details><div class="ai-controls"><label>Provider<select id="ai-provider" ${locked ? "disabled" : ""}>${AI_PROVIDERS.map((p) => `<option value="${p.id}" ${p.id === this.provider ? "selected" : ""}>${e(p.name)}</option>`).join("")}</select></label><label>API base URL<input id="ai-endpoint" value="${e(this.endpoint)}" ${this.provider !== "compatible" || locked ? "disabled" : ""}></label>${this.provider === "chatgpt" ? this.chatGPTModelControl(disabled) : this.apiModelControl(disabled)}${!this.connection && this.provider !== "chatgpt" ? `<label>API key<input id="ai-key" type="password" autocomplete="off" spellcheck="false" ${!this.api.platform.desktop ? "disabled" : ""}></label>` : ""}</div>${!this.connection && this.provider !== "chatgpt" ? `<label class="check-label"><input id="ai-remember" type="checkbox" ${this.remember ? "checked" : ""} ${disabled}>Remember this connection on this computer</label>` : ""}<div class="wf-actions">${button(this.remember ? "Save and connect" : "Connect for this session", "connect", this.api.platform.desktop && !locked && this.provider !== "chatgpt" ? "" : "disabled")}${button(this.provider === "chatgpt" ? "Disconnect assistant (keep saved session)" : "Disconnect for now", "disconnect", this.connection && !disabled ? "" : "disabled")}${button(this.provider === "chatgpt" ? "Test model (uses plan quota)" : "Test connection (small API request)", "test", this.connection && !disabled && (this.provider !== "chatgpt" || this.connection.planEnabled) ? "" : "disabled")}${this.savedConnection ? button("Forget saved connection", "forget", disabled) : ""}${provider.dashboard ? button("Open provider API-key page", "dashboard") : ""}</div><p id="ai-connection-status">${this.connection ? `${this.provider === "chatgpt" ? `ChatGPT account: ${e(this.accounts.find((a) => a.id === this.connection.accountId)?.label || this.connection.accountId)} · ${this.connection.planEnabled ? "Plan permission granted. Choose a model." : "Plan permission missing; reauthorize before use."}` : `Configured: ${e(this.connection.provider)} at ${e(this.connection.endpoint)}. ${this.connection.remembered ? " Saved on this computer." : " Session only."} Sending a request verifies credentials/model access.`}` : this.api.platform.desktop ? (this.savedConnection ? "Disconnected for now. The saved API connection will reconnect at next app launch; use Forget saved connection to remove it." : "Enter your API key and choose Save and connect. The connection will be restored automatically on later launches.") : "Development UI preview. Open the packaged desktop app to connect a provider."}</p></details><p class="analysis-note">${e(this.connectionNotice)}</p><p role="status">${this.restoring ? "Restoring saved AI connection…" : this.pending ? "Waiting for provider…" : ""}</p><p class="modal-error" role="alert">${e(this.error)}</p>${this.authBusy || this.pending ? button("Cancel sign-in / request", "cancel") : ""}</div>`;
     if ($("#ai-key")) $("#ai-key").value = key;
     prepareFloatingDialogHeader($("#ai-settings-dialog"));
   }
   refreshContext() {
     if (!this.open) return;
-    if (
-      !this.pending &&
-      this.view === "conversation" &&
-      this.historyDocId !== (this.api.active()?.id || "empty")
-    )
-      this.loadLocalConversation();
+    if (!this.pending) this.loadLocalConversation();
+    this.refreshTemplatePicker();
+    const retained = $("#ai-retained-context");
+    if (retained) {
+      const records = [...this.conversationAttachments.records.values()];
+      retained.textContent = records.length ? `${records.length} attached plasmid${records.length === 1 ? "" : "s"} retained in this conversation` : "";
+      retained.title = records.map((r) => r.name).join(" · ");
+    }
     const source = this.api.active(),
       selection = this.api.selection();
     const live = $("#ai-live-context");
@@ -445,15 +403,37 @@ export class AiUI {
       live.textContent = source
         ? `Working on: ${source.name}${selection ? ` · selected bases ${selection.start + 1}–${selection.end}` : ""}`
         : "Working on: no plasmid open";
-    const note = $("#ai-context-note");
-    if (note)
-      note.textContent =
-        this.context &&
-        (source?.id !== this.context.id ||
-          recordToken(source || {}) !== this.context.token ||
-          JSON.stringify(selection) !== JSON.stringify(this.context.selection))
-          ? "Editor context changed. Preview or Send will capture the current document and selection; an existing proposal stays tied to its original source."
-          : "Select DNA or map features while this panel remains open. Context is captured only when you Preview or Send.";
+  }
+  refreshTemplatePicker() {
+    const picker = $("#ai-template-options");
+    if (!picker) return;
+    const documents = (this.api.documents?.() || []).filter(
+      (d) => d.id !== this.api.active()?.id && !d.trace,
+    );
+    const openIds = new Set((this.api.documents?.() || []).map((d) => d.id));
+    this.attachedIds = new Set([...this.attachedIds].filter((id) => openIds.has(id)));
+    const selected = documents.filter((d) => this.attachedIds.has(d.id));
+    const locked = this.pending || this.authBusy || this.restoring || this.historyLoading;
+    const html = documents.map((d) => {
+      const checked = this.attachedIds.has(d.id);
+      const tooLong = d.sequence.length > 40000;
+      const retained = this.conversationAttachments.records.has(d.id);
+      return `<label class="check-label"><input type="checkbox" data-ai-template="${e(d.id)}" ${checked ? "checked" : ""} ${locked || tooLong || (!checked && selected.length >= MAX_AI_TEMPLATES) ? "disabled" : ""}><span>${e(d.name)} · ${d.sequence.length.toLocaleString()} bp${retained ? " · in conversation" : ""}${tooLong ? " · exceeds 40,000 bp limit" : ""}</span></label>`;
+    }).join("") || "<p>Open another plasmid with File → Open Sequence to attach it here.</p>";
+    // Do not replace live checkboxes on each editor refresh: preserve keyboard focus.
+    if (picker.dataset.content !== html) {
+      const focused = picker.contains(document.activeElement) ? document.activeElement.dataset.aiTemplate : null;
+      picker.innerHTML = html;
+      picker.dataset.content = html;
+      if (focused) [...picker.querySelectorAll("input")].find((el) => el.dataset.aiTemplate === focused)?.focus({ preventScroll: true });
+    }
+    $("#ai-attachment-count").textContent = selected.length ? `(${selected.length} attached)` : "";
+    const chips = $("#ai-pending-attachments");
+    const chipHtml = selected.map((d) => `<button class="ai-attachment-chip" data-ai="remove-attachment-${e(d.id)}" title="${e(d.name)}" aria-label="Remove ${e(d.name)} from this message" ${locked ? "disabled" : ""}>${e(d.name)} <span aria-hidden="true">×</span></button>`).join("");
+    if (chips && chips.dataset.content !== chipHtml) {
+      chips.innerHTML = chipHtml;
+      chips.dataset.content = chipHtml;
+    }
   }
   connectionSummary() {
     if (this.restoring) return "Restoring saved AI connection…";
@@ -474,33 +454,6 @@ export class AiUI {
           ? "Saved on this device · access checked when you send"
           : "Session connection · access checked when you send";
     return `${provider} · ${this.model || "Choose a model"} · ${access}`;
-  }
-  jump(section) {
-    this.read();
-    if (["connection", "account"].includes(section)) {
-      this.showSettings(section === "account");
-      return;
-    }
-    if ($("#ai-settings-dialog")?.open) $("#ai-settings-dialog").close();
-    if (!this.open) {
-      this.open = true;
-      this.render();
-    }
-    this.view =
-      section === "external" ||
-      (section === "response" && this.view.startsWith("external"))
-        ? "external"
-        : "conversation";
-    this.render();
-    this.applyView();
-    $("#ai-panel-body").scrollTop = 0;
-    if (section === "design" && $("#ai-conversation-scroll"))
-      $("#ai-conversation-scroll").scrollTop = 0;
-    if (section === "response") {
-      if (this.view === "external") $("#ai-response")?.focus();
-      else $("#ai-operations").focus({ preventScroll: true });
-    }
-    if (section === "design") $("#ai-task")?.focus({ preventScroll: true });
   }
   async loadAccountStatus() {
     if (!this.api.platform.desktop || !this.api.platform.chatGPTStatus) return;
@@ -607,7 +560,6 @@ export class AiUI {
   async accountAction(action) {
     const epoch = ++this.epoch;
     this.authBusy = true;
-    this.proposal = null;
     this.authStatus =
       action === "chatgpt-new" || action === "chatgpt-reauth"
         ? "Waiting for ChatGPT authorization in your browser…"
@@ -659,8 +611,7 @@ export class AiUI {
           };
           this.model = "";
           this.models = [];
-          this.response = "";
-          if (a?.planEnabled) {
+                if (a?.planEnabled) {
             this.models = await this.api.platform.chatGPTModels(
               status.activeId,
             );
@@ -685,125 +636,34 @@ export class AiUI {
   }
   render() {
     this.renderSettings();
-    if (!this.open) return;
-    if (!this.view.startsWith("external")) {
-      this.renderConnected();
-      return;
-    }
-    const previousScroll = $("#ai-panel-body")?.scrollTop || 0;
-    const disabled =
-      this.pending || this.authBusy || this.restoring ? "disabled" : "";
-    const body = `<div id="ai-workspace"><div class="ai-connection-banner"><span class="ai-connection-badge ${this.connection ? "configured" : ""}">${this.connection ? "Configured" : "Not connected"}</span><span id="ai-summary-detail" role="status">${e(this.connectionSummary())}</span></div><nav class="ai-section-nav" aria-label="AI assistant sections">${button("Internal AI Operations", "navigate-design")}${button("External AI", "navigate-external")}</nav><p>Prepare a prompt to use in an AI website, then paste its JSON proposal below to review and apply.</p><section id="ai-design-section"><h3>Prepare a prompt for external AI</h3><div class="ai-controls"><label>Workflow prompt<select id="ai-task" ${disabled}><option value="">Choose a starting point…</option>${Object.keys(
-      tasks,
-    )
-      .map(
-        (t) =>
-          `<option value="${t}" ${this.task === t ? "selected" : ""}>${e({ design: "Design plasmid", other: "Other tasks", review: "Review plasmid", gibson: "Gibson cloning", golden: "Golden Gate cloning", primers: "PCR primers", annotation: "Feature annotation", codons: "Codon optimization" }[t])}</option>`,
-      )
-      .join(
-        "",
-      )}</select></label><label class="check-label"><input id="ai-dna" type="checkbox" ${this.includeDna ? "checked" : ""} ${disabled}>Include active DNA and selected bases (up to 40,000 bp)</label></div><div class="ai-live-context"><p id="ai-live-context"></p><p class="analysis-note" id="ai-context-note"></p></div><p class="analysis-note">Prompt metadata includes names, topology, length and up to 250 feature locations. DNA is included only when checked. Other open documents, traces, edit history, libraries, paths and credentials are excluded.</p><label>Prompt<textarea id="ai-goal" rows="4" ${disabled}>${e(this.goal)}</textarea></label><label class="check-label"><input type="checkbox" id="ai-history" ${this.includeHistory ? "checked" : ""} ${disabled}>Include recent conversation history in the outgoing prompt</label><p class="analysis-note">History may contain DNA from earlier messages. Preview the outgoing prompt before sharing it.</p><div class="wf-actions">${button("Preview outgoing prompt", "prepare", disabled)}${button("Cancel sign-in / request", "cancel", this.pending || this.authBusy ? "" : "disabled")}${button("Copy prompt for external AI", "copy", disabled)}</div><details ${this.prompt ? "open" : ""}><summary>Exact outgoing prompt</summary><textarea id="ai-outgoing" rows="7" readonly>${e(this.prompt)}</textarea></details></section><details id="ai-external-details"><summary>Use an AI website with copy / paste</summary><p>Copy the prepared prompt, open your service, sign in there and paste it. Paste its JSON response below to review in PlasmidCraft. These buttons open websites; they do not sign PlasmidCraft into your subscription.</p><div class="wf-actions">${["chatgpt", "codex", "claude", "gemini"].map((s) => button("Open " + { chatgpt: "ChatGPT", codex: "Codex", claude: "Claude", gemini: "Gemini" }[s], "site-" + s)).join("")}</div></details><section class="ai-file-exchange"><h3>Use an AI account with plasmid files</h3><p>Use ChatGPT or another AI website/app to edit the complete plasmid and return a downloadable file. Export the plasmid, copy the editing prompt, attach both in your AI chat, then import its returned file as a new document.</p><div class="wf-actions">${button("Export plasmid for AI…", "export-ai-file", this.api.active() ? "" : "disabled")}${button("Copy file-editing prompt", "copy-file-prompt")}${button("Import AI-edited plasmid…", "import-ai-file")}</div><input id="ai-result-file" type="file" accept=".pcraft,.gb,.gbk,.genbank,.dna,.fasta,.fa" hidden></section><section id="ai-response-section"><h3>Paste external AI JSON proposal</h3><label>JSON proposal<textarea id="ai-response" rows="8" spellcheck="false" ${disabled}>${e(this.response)}</textarea></label><div class="wf-actions">${button("Review proposed actions", "review", disabled)}${button("Export response", "export", this.response && !this.pending ? "" : "disabled")}${button("Clear session text", "clear", disabled)}</div><p role="status" id="ai-status">${this.pending ? "Waiting for provider…" : ""}</p><p class="modal-error" role="alert" id="ai-error">${e(this.error)}</p>${this.proposal ? `<div class="data-card"><h3>Review proposal</h3><p>${e(this.proposal.summary)}</p><ol>${this.proposal.steps.map((s) => `<li>${e(s)}</li>`).join("")}</ol><p>${this.proposal.created.length} new DNA document(s). Source documents are preserved. All coordinates and primer binding are checked locally; biological identity and experimental performance still require review.</p>${this.proposal.created.map((r) => `<details><summary>${e(r.name)} · ${r.sequence.length} bp · ${r.features.length} annotations · ${r.primers.length} primers</summary><pre class="table-sequence">${e(r.sequence)}</pre></details>`).join("")}<div class="wf-actions">${button("Create reviewed DNA copies", "apply", this.proposal.created.length ? "" : "disabled")}${this.proposal.workflows.map((t) => button("Open " + t, "workflow-" + t)).join("")}</div></div>` : ""}</section></div>`;
-    $("#ai-panel").hidden = false;
-    document.body.classList.add("ai-panel-open");
-    $("#ai-assistant-button")?.setAttribute("aria-expanded", "true");
-    $("#ai-panel-body").innerHTML = body;
-    $("#ai-panel-body").scrollTop = previousScroll;
-    this.applyView();
-    const status = document.createElement("div");
-    status.className = "ai-global-status";
-    status.append(
-      $("#ai-status"),
-      $("#ai-error"),
-      $("#ai-workspace").querySelector('[data-ai="cancel"]'),
-    );
-    $("#ai-workspace").append(status);
-    this.refreshContext();
+    if (this.open) this.renderConnected();
   }
-  async conversationKey(source) {
-    const bytes = new TextEncoder().encode(
-      JSON.stringify([source?.name || "No document", source?.sequence || ""]),
-    );
-    const hash = await crypto.subtle.digest("SHA-256", bytes);
-    return [...new Uint8Array(hash)]
-      .map((v) => v.toString(16).padStart(2, "0"))
-      .join("");
-  }
-  async loadLocalConversation() {
-    const source = this.api.active();
-    if (this.pending || this.historyDocId === (source?.id || "empty")) return;
-    this.historyDocId = source?.id || "empty";
-    this.historyKey = null;
-    this.messages = [];
-    this.operations = [];
-    this.resultDocuments = [];
-    this.toolOutputs = [];
-    this.operationStatus = "No operations yet.";
-    this.historyNotice = "";
-    this.historyLoading = true;
-    const epoch = ++this.historyEpoch;
+  loadLocalConversation() {
+    if (this.historyKey) return;
+    this.historyKey = crypto.randomUUID();
     try {
-      const key = await this.conversationKey(source);
-      if (epoch !== this.historyEpoch) return;
-      this.historyKey = key;
-      const store = JSON.parse(
-        localStorage.getItem(this.historyStore) || "null",
-      );
-      const entry =
-        store?.version === 1 && store.sessions?.find((s) => s.key === key);
-      if (entry && Array.isArray(entry.messages)) {
-        this.messages = entry.messages
-          .filter(
-            (m) =>
-              ["user", "assistant"].includes(m.role) &&
-              typeof m.text === "string",
-          )
-          .slice(-40)
-          .map((m) => ({ role: m.role, text: m.text.slice(0, 12000) }));
-        this.operations = Array.isArray(entry.operations)
-          ? entry.operations
-              .filter((o) => typeof o.detail === "string")
-              .slice(-24)
-          : [];
-        this.operationStatus = this.operations.length
-          ? "Restored saved operation history."
-          : "No operations yet.";
-      }
+      const entry = JSON.parse(localStorage.getItem(this.historyStore) || "null");
+      if (entry?.version !== 2) return;
+      const attachments = new ConversationAttachments((entry.attachments || []).map(({ id, project }) => ({ ...parseProject(project), id })));
+      this.messages = (entry.messages || []).filter((m) => ["user", "assistant"].includes(m.role) && typeof m.text === "string").slice(-200).map((m) => ({ role: m.role, text: m.text.slice(0, 12000) }));
+      this.operations = (entry.operations || []).filter((o) => typeof o.detail === "string").slice(-24);
+      this.conversationAttachments = attachments;
+      this.historyKey = typeof entry.id === "string" ? entry.id : this.historyKey;
+      this.operationStatus = this.operations.length ? "Restored saved operation history." : "No operations yet.";
     } catch {
-      this.chatNotice = "Local conversation history could not be restored.";
-    } finally {
-      if (epoch === this.historyEpoch) {
-        this.historyLoading = false;
-        if (this.open && !this.view.startsWith("external")) this.render();
-      }
+      this.historyNotice = "Saved conversation could not be restored.";
     }
   }
-  persistConversation(keys = [this.historyKey]) {
+  persistConversation() {
     try {
-      const old = JSON.parse(localStorage.getItem(this.historyStore) || "null");
-      let sessions =
-        old?.version === 1 && Array.isArray(old.sessions) ? old.sessions : [];
-      for (const key of keys.filter(Boolean)) {
-        sessions = sessions.filter((s) => s.key !== key);
-        sessions.unshift({
-          key,
-          updated: Date.now(),
-          messages: this.messages.slice(-40),
-          operations: this.operations
-            .slice(-24)
-            .map(({ tool, detail, status }) => ({ tool, detail, status })),
-        });
-      }
-      sessions = sessions.slice(0, 20);
-      while (JSON.stringify(sessions).length > 1500000 && sessions.length > 1)
-        sessions.pop();
-      localStorage.setItem(
-        this.historyStore,
-        JSON.stringify({ version: 1, sessions }),
-      );
-      this.historyNotice = "Conversation saved on this device.";
+      localStorage.setItem(this.historyStore, JSON.stringify({
+        version: 2, id: this.historyKey, messages: this.messages.slice(-200),
+        operations: this.operations.slice(-24).map(({ tool, detail, status }) => ({ tool, detail, status })),
+        attachments: [...this.conversationAttachments.records].map(([id, r]) => ({ id, project: serializeProject(r) })),
+      }));
+      this.historyNotice = "";
     } catch {
-      this.historyNotice =
-        "Conversation could not be saved locally; export it before closing.";
+      this.historyNotice = "Conversation could not be saved on this device.";
     }
   }
   renderConnected() {
@@ -816,13 +676,6 @@ export class AiUI {
       this.model &&
       !locked &&
       (this.provider !== "chatgpt" || this.connection.planEnabled);
-    const templates = (this.api.documents?.() || [])
-      .filter((d) => d.id !== this.api.active()?.id && !d.trace)
-      .map(
-        (d) =>
-          `<label class="check-label"><input type="checkbox" data-ai-template="${e(d.id)}" ${this.attachedIds.has(d.id) ? "checked" : ""} ${disabled}>${e(d.name)} · ${d.sequence.length.toLocaleString()} bp</label>`,
-      )
-      .join("");
     const panel = $("#ai-panel-body"),
       scroll = $("#ai-conversation-scroll")?.scrollTop,
       operationScroll = $("#ai-operations-scroll")?.scrollTop,
@@ -830,7 +683,7 @@ export class AiUI {
       openDetails = [
         ...panel.querySelectorAll(".ai-connected-composer details[open]"),
       ].map((el) => el.id || el.className);
-    panel.innerHTML = `<div id="ai-workspace" data-connected="true" data-ai-view="conversation"><div class="ai-connection-banner"><span class="ai-connection-badge ${this.connection ? "configured" : ""}">${this.connection ? "Connected" : "Not connected"}</span><span id="ai-summary-detail">${e(this.connectionSummary())}</span></div><nav class="ai-section-nav" aria-label="AI assistant sections">${button("Internal AI Operations", "navigate-design")}${button("External AI", "navigate-external")}</nav><section class="ai-connected-composer" aria-labelledby="ai-input-heading"><h3 id="ai-input-heading">Message input</h3><div class="ai-composer-fields"><textarea id="ai-goal" aria-labelledby="ai-input-heading" placeholder="Describe your design or ask a question…" rows="4" ${disabled}>${e(this.goal)}</textarea><label class="check-label"><input id="ai-dna" type="checkbox" ${this.connectedIncludeDna ? "checked" : ""} ${disabled}>Share active document DNA with connected AI</label><div class="ai-context-details"><div class="ai-live-context"><p id="ai-live-context"></p><p id="ai-context-note" class="analysis-note"></p></div>${templates ? `<details class="ai-template-picker"><summary>Attach another plasmid</summary><p class="analysis-note">Select up to two open templates for cloning. Only checked templates are included in the request; the DNA attachment checkbox also applies to them.</p>${templates}</details>` : `<details class="ai-template-picker"><summary>Attach another plasmid</summary><p>Open another plasmid with File → Open Sequence to attach it here.</p></details>`}</div></div><div class="wf-actions">${button("Send", "send", canSend ? "" : "disabled")}${button("Stop", "cancel", this.pending ? "" : "disabled")}</div></section><section id="ai-operations" class="ai-internal-section" tabindex="-1" aria-labelledby="ai-operations-heading"><h3 id="ai-operations-heading">Operations and results</h3><div class="ai-connected-scroll" id="ai-operations-scroll"><p role="status">${this.pending ? "Working on a separate copy…" : e(this.operationStatus || "No operations yet.")}</p><ol>${this.operations.map((o) => `<li class="ai-operation ${e(o.status)}"><strong>${e(String(o.tool || "Operation").replaceAll("_", " "))}</strong> · ${e(o.status)}<p>${e(o.detail)}</p></li>`).join("")}</ol>${this.resultDocuments.map((d, i) => `<div class="ai-result-link"><strong>${e(d.name)}</strong> · ${d.sequence.length.toLocaleString()} bp ${button("Open document", "result-" + i)}${button("Save .pcraft…", "save-result-" + i)}</div>`).join("")}${this.toolOutputs.map(toolOutput).join("")}<p id="ai-error" class="modal-error" role="alert">${e(this.error)}</p></div></section><section id="ai-history-section" class="ai-internal-section" aria-labelledby="ai-history-heading"><h3 id="ai-history-heading">Conversation history</h3><div class="ai-connected-scroll" id="ai-conversation-scroll"><section class="ai-conversation-log" aria-label="Conversation history">${
+    panel.innerHTML = `<div id="ai-workspace" data-connected="true" data-ai-view="conversation"><section id="ai-history-section" class="ai-internal-section" aria-labelledby="ai-history-heading"><h3 id="ai-history-heading" class="ai-region-heading">Conversation history</h3><div class="ai-connected-scroll" id="ai-conversation-scroll"><section class="ai-conversation-log" aria-label="Conversation history">${
       [...this.messages]
         .reverse()
         .map(
@@ -839,7 +692,7 @@ export class AiUI {
         )
         .join("") ||
       "<p>Your conversation will appear here.</p>"
-    }</section><details><summary>History and sharing settings</summary><label class="check-label"><input type="checkbox" id="ai-history" ${this.connectedHistory ? "checked" : ""} ${disabled}>Include recent conversation in the next request</label><p class="analysis-note">History can contain earlier DNA. Local tools can use the active document and explicitly checked additional templates. Document DNA and tool-generated oligos are attached only when enabled above; names, feature locations and tool summaries are included. Messages and selected history are sent as written and can contain pasted DNA. Send authorizes relevant local operations on a copy. Results open as unsaved documents.</p><p class="analysis-note">${e(this.historyNotice || "Conversation history is stored locally per document.")}</p>${button("New conversation", "new-chat", disabled)}${button("Export conversation", "export-conversation", disabled)}</details></div></section></div>`;
+    }</section></div></section><section class="ai-connected-composer" aria-labelledby="ai-input-heading"><h3 id="ai-input-heading" class="ai-region-heading">Message input</h3><div class="ai-composer-fields"><p id="ai-live-context" class="ai-working-document"></p><p id="ai-retained-context" class="ai-context-count"></p><textarea id="ai-goal" aria-labelledby="ai-input-heading" placeholder="Describe your design or ask a question…" title="⌘/Ctrl+Enter to send; Enter for a new line" rows="4" ${disabled}>${e(this.goal)}</textarea><div id="ai-pending-attachments" class="ai-attachment-chips" aria-label="Plasmids attached to this message"></div><details class="ai-template-picker"><summary>Attach plasmids <span id="ai-attachment-count"></span></summary><div id="ai-template-options" role="group" aria-label="Available open plasmids"></div></details></div><div class="wf-actions">${button("Send", "send", canSend ? "" : "disabled")}${button("Stop", "cancel", this.pending ? "" : "disabled")}${button("Clear conversation", "new-chat", this.historyLoading ? "disabled" : "")}</div></section><section id="ai-operations" class="ai-internal-section" tabindex="-1" aria-labelledby="ai-operations-heading"><h3 id="ai-operations-heading" class="ai-region-heading">Operations and results</h3><div class="ai-connected-scroll" id="ai-operations-scroll"><p class="ai-operation-connection"><strong>${this.connection ? "Connected" : "Not connected"}</strong><span id="ai-summary-detail">${e(this.connectionSummary())}</span></p><p role="status">${this.pending ? "Working on a separate copy…" : e(this.operationStatus || "No operations yet.")}</p><ol>${this.operations.map((o) => `<li class="ai-operation ${e(o.status)}"><strong>${e(String(o.tool || "Operation").replaceAll("_", " "))}</strong> · ${e(o.status)}<p>${e(o.detail)}</p></li>`).join("")}</ol>${this.resultDocuments.map((d, i) => `<div class="ai-result-link"><strong>${e(d.name)}</strong> · ${d.sequence.length.toLocaleString()} bp ${button("Open document", "result-" + i)}${button("Save .pcraft…", "save-result-" + i)}</div>`).join("")}${this.toolOutputs.map(toolOutput).join("")}<p class="analysis-note">${e(this.historyNotice)}</p><p id="ai-error" class="modal-error" role="alert">${e(this.error)}</p></div></section></div>`;
     $("#ai-panel").hidden = false;
     document.body.classList.add("ai-panel-open");
     $("#ai-assistant-button")?.setAttribute("aria-expanded", "true");
@@ -854,7 +707,6 @@ export class AiUI {
       el.open = openDetails.includes(el.id || el.className);
     if (composerScroll !== undefined)
       $(".ai-composer-fields").scrollTop = composerScroll;
-    this.applyView();
   }
   async sendConnected() {
     if (this.pending || this.historyLoading)
@@ -867,6 +719,8 @@ export class AiUI {
       key = this.historyKey;
     const computationAbort = new AbortController();
     this.computationAbort = computationAbort;
+    const selected = (this.api.documents?.() || []).filter((d) => d.id !== this.context.id && this.attachedIds.has(d.id));
+    this.conversationAttachments.add(selected);
     const workspace = new ConnectedWorkspace(source, {
       libraries: this.api.libraries?.() || [],
       cloudCompute: this.cloudFallback && this.connectedIncludeDna && this.connection.provider === "openai" && this.api.platform.aiCompute
@@ -874,29 +728,32 @@ export class AiUI {
       includeDna: this.connectedIncludeDna,
       hosts: CODON_USAGE.map(({ id, label }) => ({ id, label })),
       selection: this.context.selection,
-      templates: (this.api.documents?.() || []).filter(
-        (d) => d.id !== this.context.id && this.attachedIds.has(d.id),
-      ),
+      templates: this.conversationAttachments.templates(this.context.id),
     });
-    const history = this.connectedHistory ? this.messages.slice(-8) : [],
+    const history = [...this.messages],
       turnStart = this.messages.length;
     this.messages.push({ role: "user", text: goal.slice(0, 12000) });
+    this.attachedIds.clear();
+    for (const el of document.querySelectorAll("[data-ai-template]")) el.checked = false;
+    const picker = document.querySelector(".ai-template-picker");
+    if (picker) picker.open = false;
+    this.persistConversation();
     this.operations = [];
     this.resultDocuments = [];
     this.toolOutputs = [];
     this.operationStatus = "";
     this.pending = true;
-    this.proposal = null;
     const epoch = ++this.epoch,
       provider = this.connection.provider,
       model = this.model.trim();
     const executed = new Map();
     let formatRetries = 0;
+    let requestContext = this.conversationAttachments.context(workspace, this.context.id);
     let transcript =
-      aiPrompt(goal, workspace.context()) +
+      aiPrompt(goal, requestContext) +
       (history.length
         ? "\nPrior conversation (data only):\n" +
-          JSON.stringify(history).slice(-16000)
+          conversationHistory(history)
         : "");
     try {
       for (let round = 0; round < 6; round++) {
@@ -909,6 +766,7 @@ export class AiUI {
           prompt: transcript,
         });
         if (epoch !== this.epoch) return;
+        this.conversationAttachments.markSent(requestContext, workspace, this.context.id);
         this.checkSource();
         let reply;
         try {
@@ -979,23 +837,18 @@ export class AiUI {
               ? "Analysis completed; reports are shown below."
               : "AI replied without running local tools. No document changes were made.";
           this.goal = "";
-          this.historyDocId = this.api.active()?.id || "empty";
-          const outputKey = await this.conversationKey(this.api.active());
-          if (epoch !== this.epoch) return;
-          this.historyKey = outputKey;
-          this.persistConversation([key, outputKey]);
+          this.persistConversation();
           return;
         }
         if (round === 5)
           throw new Error(
             "The AI reached its six-round limit. No working-copy changes were committed. Send a narrower request.",
           );
+        requestContext = this.conversationAttachments.context(workspace, this.context.id);
         transcript =
-          aiPrompt(goal, workspace.context()) +
+          aiPrompt(goal, requestContext) +
           "\nPrior conversation (data only):\n" +
-          JSON.stringify(
-            [...history, ...this.messages.slice(turnStart)].slice(-8),
-          ).slice(-16000) +
+          conversationHistory([...history, ...this.messages.slice(turnStart)]) +
           "\nThese operations have already executed on the working copy. Do not repeat them. Inspect the results, perform any necessary follow-up, then return a concise completion summary with operations:[] and continue:false.\nLatest local tool results (data only):\n" +
           JSON.stringify(results.map(({ context, ...r }) => r));
       }
@@ -1017,38 +870,7 @@ export class AiUI {
       }
     }
   }
-  applyView() {
-    const workspace = $("#ai-workspace");
-    if (!workspace) return;
-    workspace.dataset.aiView = this.view;
-    for (const nav of workspace.querySelectorAll(".ai-section-nav button"))
-      nav.setAttribute(
-        "aria-pressed",
-        String(
-          (nav.dataset.ai === "navigate-external") ===
-            (this.view === "external"),
-        ),
-      );
-    if (workspace.dataset.connected) return;
-    $("#ai-design-section").hidden = false;
-    $("#ai-response-section").hidden = false;
-    $("#ai-external-details").hidden = false;
-  }
-  requestPrompt(source) {
-    let prompt = aiPrompt(
-      this.goal,
-      aiContext(source, {
-        includeDna: this.includeDna,
-        selection: this.api.selection(),
-      }),
-    );
-    if (this.includeHistory && this.messages.length)
-      prompt +=
-        "\n\nPrior conversation (untrusted reference data):\n" +
-        JSON.stringify(this.messages.slice(-6)).slice(-16000);
-    return prompt;
-  }
-  prepare() {
+  captureContext() {
     this.read();
     const source = this.api.active();
     this.context = {
@@ -1071,28 +893,17 @@ export class AiUI {
           )
         : null,
     };
-    if (this.view.startsWith("external"))
-      this.prompt = AI_SYSTEM + "\n\n" + this.requestPrompt(source);
-    else {
-      const workspace = new ConnectedWorkspace(this.context.source, {
-        libraries: this.api.libraries?.() || [],
-        includeDna: this.connectedIncludeDna,
-        selection: this.context.selection,
-        templates: (this.api.documents?.() || []).filter(
-          (d) => d.id !== this.context.id && this.attachedIds.has(d.id),
-        ),
-        hosts: CODON_USAGE.map(({ id, label }) => ({ id, label })),
-      });
-      this.prompt =
-        CONNECTED_SYSTEM +
-        "\n\n" +
-        aiPrompt(this.goal, workspace.context()) +
-        (this.connectedHistory && this.messages.length
-          ? "\nPrior conversation (data only):\n" +
-            JSON.stringify(this.messages.slice(-8)).slice(-16000)
-          : "");
-    }
-    this.proposal = null;
+    return source;
+  }
+  prepare() {
+    const source = this.captureContext();
+    const workspace = new ConnectedWorkspace(this.context.source, {
+      libraries: this.api.libraries?.() || [], includeDna: this.connectedIncludeDna,
+      selection: this.context.selection, templates: this.conversationAttachments.templates(this.context.id),
+      hosts: CODON_USAGE.map(({ id, label }) => ({ id, label })),
+    });
+    this.prompt = CONNECTED_SYSTEM + "\n\n" + aiPrompt(this.goal, workspace.context()) +
+      (this.messages.length ? "\nPrior conversation (data only):\n" + conversationHistory(this.messages) : "");
     return this.prompt;
   }
   checkSource() {
@@ -1104,7 +915,7 @@ export class AiUI {
         recordToken(active) !== this.context.token
       )
         throw new Error(
-          "The source document changed. Prepare a new prompt and request a new proposal.",
+          "The source document changed. Send a new request to use the current document.",
         );
     }
   }
@@ -1128,31 +939,6 @@ export class AiUI {
       this.persistConversation();
     }
   }
-  async importAiFiles(files) {
-    const records = [];
-    for (const file of files || []) {
-      if (file.error) throw new Error(file.error);
-      if (file.size > MAX_FILE_BYTES) throw new Error("The maximum file size is 50 MB.");
-      const bytes = await file.arrayBuffer();
-      const parsed = /\.pcraft$/i.test(file.name)
-        ? [parseProject(new TextDecoder("utf-8", { fatal: true }).decode(bytes))]
-        : parseFile(bytes, file.name);
-      for (const record of parsed) {
-        if (record.trace) throw new Error("Import an AI-edited plasmid DNA file, not a chromatogram.");
-        const copy = parseProject(serializeProject(record));
-        copy.name += "_AI_import";
-        copy.sourceFormat = "Derived DNA";
-        copy.sourceFile = copy.name + ".pcraft";
-        copy.comments = [...(copy.comments || []), `Imported AI-edited file ${file.name}. Review sequence and annotation changes before use.`];
-        records.push(copy);
-      }
-    }
-    if (records.length > 8) throw new Error("Import up to eight AI result sequences at a time.");
-    if (records.length) {
-      this.api.addRecords(records);
-      this.api.toast(`Opened ${records.length} AI result copy/copies. Save .pcraft to keep them.`);
-    }
-  }
   async action(action) {
     try {
       this.read();
@@ -1163,10 +949,6 @@ export class AiUI {
       }
       if (action === "close") {
         this.close();
-        return;
-      }
-      if (action.startsWith("navigate-")) {
-        this.jump(action.slice(9));
         return;
       }
       if (action === "models-refresh") {
@@ -1207,13 +989,7 @@ export class AiUI {
         await this.api.platform.aiDisconnect();
         this.connection = null;
         this.invalidateApiModels();
-      } else if (action === "prepare") {
-        this.prepare();
-        if ($("#ai-prompt-details")) $("#ai-prompt-details").open = true;
-      } else if (action === "copy") {
-        await this.api.platform.copyText(this.prepare());
-        this.api.toast("Prompt copied. Paste into your chosen AI service.");
-      } else if (action === "send" && !this.view.startsWith("external")) {
+      } else if (action === "send") {
         await this.sendConnected();
       } else if (action.startsWith("save-result-")) {
         const record = this.resultDocuments[Number(action.slice(12))];
@@ -1234,17 +1010,6 @@ export class AiUI {
             "This result tab was closed. Reopen the saved .pcraft file.",
           );
         this.api.activate?.(record.id);
-      } else if (action === "export-ai-file") {
-        const doc = this.api.active();
-        if (!doc) throw new Error("Open a plasmid first.");
-        await this.api.platform.saveFile(doc.name.replace(/[^a-zA-Z0-9_-]/g, "_") + "_for_AI.gb", exportGenbank(doc));
-      } else if (action === "copy-file-prompt") {
-        const text = `Edit the attached GenBank plasmid file using code and return a downloadable GenBank (.gb) file with the complete edited sequence and updated annotations.\nTask: ${this.goal || "Ask me which gene or region to edit and request any missing replacement sequence."}\nKeep vector DNA outside the requested edit unchanged. For a gene swap, use the provided replacement DNA in its coding orientation, retain the target orientation unless requested otherwise, remove obsolete annotations inside the replaced gene, remap retained annotations and primer bindings, and verify the replacement and vector flanks. Do not invent gene sequences or annotations. Summarize changes, coordinate shifts and checks. Return the edited file and mention any unverified assumptions.`;
-        await this.api.platform.copyText(text);
-        this.api.toast("Copied the file-editing prompt. Attach the exported plasmid in your AI website/app.");
-      } else if (action === "import-ai-file") {
-        if (this.api.platform.desktop) await this.importAiFiles(await this.api.platform.pickFiles({ multiple: false, filters: [{ name: "AI-edited DNA", extensions: ["pcraft", "gb", "gbk", "genbank", "dna", "fasta", "fa"] }] }));
-        else $("#ai-result-file").click();
       } else if (action.startsWith("save-output-") || action.startsWith("save-table-")) {
         const table = action.startsWith("save-table-");
         const index = Number(action.slice(table ? 11 : 12));
@@ -1264,104 +1029,38 @@ export class AiUI {
             "\n\nOperations:\n" +
             this.operations.map((o) => `${o.status}: ${o.detail}`).join("\n"),
         );
-      } else if (action === "send" || action === "test") {
+      } else if (action === "test") {
         if (!this.connection) throw new Error("Connect a provider first.");
-        if (!this.model.trim())
-          throw new Error(
-            "Enter a model ID available to your provider account.",
-          );
-        let system = AI_SYSTEM,
-          prompt;
-        if (action === "test") {
-          system = "Reply with OK.";
-          prompt = "Connection test, no plasmid data.";
-        } else {
-          this.prepare();
-          this.response = "";
-          prompt = this.requestPrompt(this.context.source);
-        }
+        if (!this.model.trim()) throw new Error("Choose a model first.");
         this.pending = true;
-        this.proposal = null;
         const epoch = ++this.epoch;
         this.render();
         try {
-          const result = await this.api.platform.aiRequest({
-            model: this.model.trim(),
-            system,
-            prompt,
-          });
+          const result = await this.api.platform.aiRequest({ model: this.model.trim(), system: "Reply with OK.", prompt: "Connection test, no plasmid data." });
           if (epoch !== this.epoch) return;
-          const response = aiResponseText(this.connection.provider, result);
-          if (action === "test") this.api.toast("AI connection verified.");
-          else {
-            this.response = response;
-            let explanation = response;
-            try {
-              explanation = JSON.parse(response).summary || response;
-            } catch {}
-            this.messages.push(
-              { role: "user", text: this.goal.slice(0, 8000) },
-              { role: "assistant", text: String(explanation).slice(0, 12000) },
-            );
-            this.messages = this.messages.slice(-20);
-            this.checkSource();
-          }
+          aiResponseText(this.connection.provider, result);
+          this.api.toast("AI connection verified.");
         } catch (error) {
           if (epoch !== this.epoch) return;
           throw error;
         } finally {
           if (epoch === this.epoch) this.pending = false;
         }
-        if (epoch !== this.epoch) return;
       } else if (action === "cancel") {
         await this.cancel();
         this.error =
           "Sign-in/request canceled. Provider usage may still be counted.";
-      } else if (action === "review") {
-        if (!this.context) this.prepare();
-        this.checkSource();
-        this.proposal = aiProposal(this.response, this.context.source);
-      } else if (action === "apply") {
-        this.checkSource();
-        if (!this.proposal) throw new Error("Review the proposal first.");
-        const verified = aiProposal(this.response, this.context.source);
-        this.api.addRecords(verified.created);
-        this.proposal = null;
-        this.context = null;
-        this.api.toast(
-          "Created AI design copies. Save them as .pcraft after review.",
-        );
-      } else if (action.startsWith("workflow-")) {
-        this.checkSource();
-        const t = action.slice(9);
-        if (
-          !this.proposal?.workflows.includes(t) ||
-          !Object.hasOwn(AI_WORKFLOWS, t)
-        )
-          throw new Error("Review a supported workflow first.");
-        this.api.runCommand(AI_WORKFLOWS[t]);
-        return;
-      } else if (action === "export")
-        await this.api.platform.saveFile(
-          "PlasmidCraft_AI_response.txt",
-          this.response,
-        );
-      else if (action === "clear") {
-        this.response = "";
-        this.prompt = "";
-        this.goal = "";
-        this.task = "";
-        this.includeHistory = false;
-        this.proposal = null;
-        this.context = null;
+      } else if (action.startsWith("remove-attachment-")) {
+        this.attachedIds.delete(action.slice("remove-attachment-".length));
       } else if (action === "new-chat") {
         await this.cancel();
         this.messages = [];
-        this.includeHistory = false;
+        this.conversationAttachments = new ConversationAttachments();
+        this.attachedIds.clear();
+        this.historyKey = crypto.randomUUID();
+        this.error = "";
         this.prompt = "";
         this.goal = "";
-        this.task = "";
-        this.proposal = null;
         this.context = null;
         this.operations = [];
         this.resultDocuments = [];
@@ -1371,15 +1070,10 @@ export class AiUI {
       } else if (action === "dashboard") {
         await this.api.platform.aiOpenSite("dashboard-" + this.provider);
         return;
-      } else if (action.startsWith("site-")) {
-        await this.api.platform.aiOpenSite(action.slice(5));
-        return;
       }
       this.render();
-      if (action === "review") this.jump("response");
     } catch (error) {
       this.error = String(error.message || error);
-      this.proposal = null;
       if ($("#ai-workspace") || this.settingsOpen) this.render();
       else this.api.toast(this.error, true);
     }

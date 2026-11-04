@@ -198,16 +198,8 @@ try {
       await page.locator('[data-ai="settings-close"]').click();
     if (!settingsAction && !(await page.locator("#ai-panel").isVisible()))
       await page.locator("#ai-assistant-button").click();
-    const scope = settingsAction
-      ? page.locator("#ai-settings-dialog")
-      : page.locator("#ai-workspace");
-    const target = scope.locator(`[data-ai="${action}"]`);
-    if (!(await target.isVisible()) && !action.startsWith("navigate-"))
-      await page
-        .locator(
-          `[data-ai="navigate-${action === "review" ? "response" : "design"}"]`,
-        )
-        .click();
+    if (action === "open-assistant") return;
+    const scope = settingsAction ? page.locator("#ai-settings-dialog") : page.locator("#ai-workspace");
     await scope.locator(`[data-ai="${action}"]`).click();
   };
   await page.waitForFunction(() => typeof window.__aiMock.menu === "function");
@@ -238,7 +230,7 @@ try {
   assert.equal(await page.locator("#ai-model").inputValue(), "");
   await page.locator("#ai-model").selectOption("model-oaiapp_first");
   checks++;
-  await click("navigate-design");
+  await click("open-assistant");
   await page.locator("#ai-goal").fill("Review the current plasmid");
   await click("send");
   await page.waitForFunction(

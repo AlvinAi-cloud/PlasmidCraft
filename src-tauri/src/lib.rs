@@ -185,8 +185,7 @@ fn application_menu(app: &App) -> tauri::Result<Menu<tauri::Wry>> {
     let help = help.build()?;
 
     let ai = SubmenuBuilder::new(app, "AI")
-        .text("ai-assistant", "Internal AI Operations…")
-        .text("ai-external", "External AI…")
+        .text("ai-assistant", "AI Assistant…")
         .separator()
         .text("ai-settings", "Accounts and Models…")
         .build()?;

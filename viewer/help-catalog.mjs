@@ -51,7 +51,7 @@ export const HELP_CATALOG = [
   [
     "ai",
     "AI connections and operations",
-    "Accounts, direct AI editing, sharing controls and external proposals.",
+    "Accounts, direct AI editing, attachments and conversation context.",
     "docs/AI_ASSISTANT.md",
   ],
   [

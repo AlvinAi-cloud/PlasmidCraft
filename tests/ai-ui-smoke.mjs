@@ -104,6 +104,7 @@ try {
       await page.locator("#feature-count").textContent(),
     ),
     originalName = await page.locator("#document-name").textContent();
+  page.setDefaultTimeout(10000);
   async function click(action) {
     if (action === "navigate-connection") {
       await page.evaluate(() => window.__aiMock.menu("ai-settings"));
@@ -128,17 +129,12 @@ try {
     )
       await page.locator('[data-ai="settings-close"]').click();
     const target = page.locator(`[data-ai="${action}"]`);
-    if (!(await target.isVisible()) && !action.startsWith("navigate-")) {
-      const section = ["review", "clear", "export", "apply"].includes(action)
-        ? "external"
-        : "design";
-      await page.locator(`[data-ai="navigate-${section}"]`).click();
-    }
     await target.click();
+    if (action === "settings-close") await page.waitForFunction(() => !document.querySelector("#ai-settings-dialog")?.open && !document.querySelector("#ai-key"));
   }
   await page.locator("#ai-assistant-button").click();
   assert.equal(await page.locator("#ai-workspace #ai-key").count(), 0);
-  assert.equal(await page.locator("#ai-dna").isChecked(), true);
+  assert.equal(await page.locator("#ai-dna").count(), 0);
   assert.equal(await page.locator("#ai-key").isVisible(), false);
   await click("navigate-connection");
   assert.equal(
@@ -165,7 +161,7 @@ try {
   await page.locator("#ai-model-manual").check();
   await page.locator("#ai-model").fill("remembered-model");
   await page.locator("#ai-key").fill("temporary-field-value");
-  await click("navigate-design");
+  await click("settings-close");
   await click("navigate-connection");
   assert.equal(await page.locator("#ai-key").inputValue(), "");
   assert.equal(
@@ -196,22 +192,9 @@ try {
     false,
   );
   checks++;
-  await page.evaluate(() => window.__aiMock.menu("ai-workflow"));
-  await click("navigate-external");
-  await page.locator("#ai-task").selectOption("golden");
-  assert.match(await page.locator("#ai-goal").inputValue(), /Golden Gate/);
-  checks++;
-  await click("prepare");
-  assert.ok(
-    !(await page.locator("#ai-outgoing").inputValue()).includes(
-      "synthetic-test-key",
-    ),
-  );
-  await page.locator("#ai-dna").check();
-  await click("prepare");
-  assert.match(await page.locator("#ai-outgoing").inputValue(), /"sequence"/);
-  checks++;
-  await click("navigate-design");
+  await click("settings-close");
+  assert.equal(await page.locator('[data-command="ai-external"], [data-ai="navigate-external"]').count(), 0);
+  await page.locator("#ai-goal").fill("Create a local annotated copy");
   await page.evaluate(() => {
     window.__aiMock.response = JSON.stringify({
       message: "Created by local tools",
@@ -254,50 +237,6 @@ try {
     originalCount,
   );
   checks++;
-  await click("navigate-external");
-  await page.locator("#ai-goal").fill("Review externally");
-  await click("copy");
-  await page.locator("#ai-response").fill(
-    JSON.stringify({
-      summary: "External proposal",
-      actions: [
-        {
-          kind: "add_feature",
-          name: "External annotation",
-          type: "misc_feature",
-          start: 10,
-          end: 20,
-          strand: 1,
-        },
-        { kind: "workflow", tool: "gibson" },
-      ],
-    }),
-  );
-  await click("review");
-  await page.getByRole("heading", { name: "Review proposal" }).waitFor();
-  checks++;
-  await click("workflow-gibson");
-  await page
-    .getByRole("heading", { name: "Gibson / HiFi cloning design", exact: true })
-    .waitFor();
-  checks++;
-  await click("apply");
-  assert.equal(
-    Number(await page.locator("#feature-count").textContent()),
-    originalCount + 1,
-  );
-  checks++;
-  await click("navigate-external");
-  await page.locator("#ai-response").fill(
-    JSON.stringify({
-      summary: "Unsupported",
-      actions: [{ kind: "shell", command: "no" }],
-    }),
-  );
-  await click("review");
-  assert.match(await page.locator("#ai-error").textContent(), /Unsupported/);
-  checks++;
-  await click("navigate-design");
   await page.locator("#ai-goal").fill("Review without edits");
   await page.evaluate(() => (window.__aiMock.hold = true));
   await click("send");
@@ -323,7 +262,7 @@ try {
   checks++;
   assert.deepEqual(errors, []);
   console.log(
-    `${checks} AI desktop-bridge UI checks passed: account setup, key privacy, connected copies, external review, workflow launch, rejection, cancellation and compact layout.`,
+    `${checks} AI desktop-bridge UI checks passed: account setup, key privacy, connected copies, removed website handoff, cancellation and compact layout.`,
   );
 } finally {
   await browser.close();

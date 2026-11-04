@@ -114,7 +114,17 @@ try {
   assert.equal(await page.locator("#ai-task").count(), 0);
   assert.equal(await page.locator("#ai-outgoing").count(), 0);
   assert.equal(await page.locator('[data-ai="prepare"]').count(), 0);
-  assert.equal(await page.locator("#ai-dna").isChecked(), true);
+  assert.equal(await page.locator("#ai-dna, #ai-history").count(), 0);
+  assert.ok((await page.locator('#ai-panel-header').boundingBox()).height <= 52);
+  assert.deepEqual(await page.locator('.ai-connected-composer > .wf-actions button').allTextContents(), ['Send', 'Stop', 'Clear conversation']);
+  assert.equal(await page.locator('#ai-workspace > .ai-connection-banner').count(), 0);
+  assert.equal(await page.locator('#ai-operations #ai-summary-detail').count(), 1);
+  assert.equal(await page.locator('#ai-workspace > section').count(), 3);
+  for (const heading of await page.locator('.ai-region-heading').all()) {
+    assert.equal(await heading.evaluate((el) => getComputedStyle(el).position), 'absolute');
+    const bounds = await heading.boundingBox();
+    assert.ok(bounds.width <= 1 && bounds.height <= 1);
+  }
   checks++;
   await queue([
     reply("Inspecting the template", [op("inspect")], true),
@@ -161,7 +171,8 @@ try {
       path: process.env.PLASMIDCRAFT_SCREENSHOTS + "/connected-ai-tools.png",
     });
   }
-  await page.locator('[data-ai="navigate-design"]').click();
+  await page.locator("#ai-assistant-button").click();
+  await page.locator("#ai-assistant-button").click();
   assert.equal(
     await page
       .locator("#ai-conversation-scroll")
@@ -183,7 +194,7 @@ try {
     .split("\nPrior conversation")[0];
   assert.equal(JSON.parse(preview).templates.length, 1);
   assert.equal(JSON.parse(preview).templates[0].name, name);
-  assert.equal(typeof JSON.parse(preview).templates[0].sequence, "string");
+  assert.equal(JSON.parse(preview).templates[0].sequenceAvailableLocally, true);
   checks++;
   const requests = await page.evaluate(() => window.mock.requests);
   assert.equal(requests.length, 5);
@@ -208,11 +219,12 @@ try {
   await page.reload();
   await page.locator("#ai-assistant-button").click();
   await page.waitForFunction(
-    () => document.querySelectorAll(".ai-message").length === 4,
+    () => document.querySelectorAll(".ai-message").length === 7,
   );
   checks++;
-  await page.getByText("History and sharing settings", { exact: true }).click();
-  await page.locator("#ai-history").uncheck();
+  assert.equal(await page.getByText("History and sharing settings", { exact: true }).count(), 0);
+  await page.locator('[data-ai="new-chat"]').click();
+  assert.equal(await page.locator(".ai-message").count(), 0);
   await queue([
     reply("Inspecting only this turn", [op("inspect")], true),
     reply("Inspection complete"),
@@ -301,62 +313,10 @@ try {
   await page.waitForTimeout(100);
   assert.equal(await page.locator("#document-name").textContent(), name);
   checks++;
-  const internalMessages = await page.locator(".ai-message").count();
-  await page.locator('[data-ai="navigate-external"]').click();
-  assert.equal(await page.locator("#ai-response").inputValue(), "");
-  await page.locator('[data-ai="clear"]').click();
-  await page.locator('[data-ai="navigate-design"]').click();
-  assert.equal(await page.locator(".ai-message").count(), internalMessages);
-  await page.locator('[data-ai="navigate-external"]').click();
-  await page.locator("#ai-goal").fill("Review externally");
-  await page.locator('[data-ai="copy"]').click();
-  assert.match(
-    await page.evaluate(() => window.mock.clipboard),
-    /Actions are optional proposals/,
-  );
-  assert.equal(await page.locator("#ai-design-section").isVisible(), true);
-  assert.equal(await page.locator("#ai-response-section").isVisible(), true);
-  assert.deepEqual(
-    await page.locator(".ai-section-nav button").allTextContents(),
-    ["Internal AI Operations", "External AI"],
-  );
-  assert.equal(
-    await page
-      .locator('[data-ai="navigate-external"]')
-      .getAttribute("aria-pressed"),
-    "true",
-  );
-  await page.locator("#ai-response").fill(
-    JSON.stringify({
-      summary: "External reviewed proposal",
-      actions: [
-        {
-          kind: "add_feature",
-          name: "External marker",
-          type: "misc_feature",
-          start: 11,
-          end: 21,
-          strand: 1,
-        },
-      ],
-    }),
-  );
-  await page.locator('[data-ai="review"]').click();
-  await page
-    .getByRole("heading", { name: "Review proposal", exact: true })
-    .waitFor();
-  await page.locator('[data-ai="apply"]').click();
-  assert.equal(
-    Number(await page.locator("#feature-count").textContent()),
-    count + 1,
-  );
-  checks++;
-  await page.locator('[data-ai="navigate-design"]').click();
+  assert.equal(await page.locator('[data-ai="navigate-external"], #ai-response').count(), 0);
   await page.waitForSelector('[data-ai="send"]:not([disabled])');
-  assert.equal(
-    await page.locator("#ai-operations [role=status]").textContent(),
-    "No operations yet.",
-  );
+  await page.locator('[data-ai="new-chat"]').click();
+  assert.equal(await page.locator("#ai-operations [role=status]").textContent(), "No operations yet.");
   await page.setViewportSize({ width: 760, height: 600 });
   if (process.env.PLASMIDCRAFT_SCREENSHOTS)
     await page.screenshot({
@@ -366,11 +326,11 @@ try {
   const operations = await page.locator("#ai-operations").boundingBox();
   const history = await page.locator("#ai-history-section").boundingBox();
   assert.ok(box.y + box.height <= operations.y + 1);
-  assert.ok(operations.y + operations.height <= history.y + 1);
+  assert.ok(history.y + history.height <= box.y + 1);
   const body = await page.locator("#ai-panel-body").boundingBox();
   const sendBox = await page.locator('[data-ai="send"]').boundingBox();
   assert.ok(
-    history.height >= 48 && history.y + history.height <= body.y + body.height,
+    history.height >= 48 && operations.y + operations.height <= body.y + body.height + 1,
   );
   assert.ok(
     sendBox.y >= box.y && sendBox.y + sendBox.height <= box.y + box.height,
@@ -387,16 +347,7 @@ try {
       Math.max(inputBox.y, fieldsBox.y) >=
       40,
   );
-  assert.deepEqual(
-    await page.locator(".ai-section-nav button").allTextContents(),
-    ["Internal AI Operations", "External AI"],
-  );
-  assert.equal(
-    await page
-      .locator('[data-ai="navigate-design"]')
-      .getAttribute("aria-pressed"),
-    "true",
-  );
+  assert.equal(await page.locator('.ai-section-nav').count(), 0);
   checks++;
   if (process.env.PLASMIDCRAFT_SCREENSHOTS) {
     await fs.mkdir(process.env.PLASMIDCRAFT_SCREENSHOTS, { recursive: true });
@@ -557,9 +508,79 @@ try {
     "M5 synthetic test",
   );
   checks++;
+  // Multiple open plasmids must be selectable, reflected in the next request,
+  // and survive a panel redraw without leaking unchecked documents.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator('[data-ai="new-chat"]').click();
+  const attachments = ["Donor alpha", "Donor beta", "Donor gamma", "Unchecked donor"];
+  await page.locator("#file-input").setInputFiles(attachments.map((name, i) => ({
+    name: `attachment-${i}.pcraft`, mimeType: "application/json",
+    buffer: Buffer.from(serializeProject({ name, sequence: "ACGT".repeat(30 + i), topology: "circular", features: [], primers: [] })),
+  })));
+  // The last import is active; use the existing template as the working plasmid.
+  await page.locator("#document-tabs [role=tab]").filter({ hasText: "m5-test.pcraft" }).click();
+  await page.waitForSelector('[data-ai="send"]:not([disabled])');
+  await page.locator(".ai-template-picker summary").evaluate((el) => { el.parentElement.open = true; });
+  for (const name of attachments.slice(0, 3)) {
+    await page.locator("#ai-template-options label").filter({ hasText: name }).locator("input").check();
+  }
+  // Earlier selected attachments may still be present; explicitly choose only these three.
+  for (const label of await page.locator("#ai-template-options label").all()) {
+    const text = await label.textContent();
+    if (!attachments.slice(0, 3).some((name) => text.includes(name))) await label.locator("input").uncheck();
+  }
+  assert.equal(await page.locator("#ai-attachment-count").textContent(), "(3 attached)");
+  assert.equal(await page.locator('.ai-attachment-chip').count(), 3);
+  await page.getByRole('button', { name: 'Remove Donor gamma from this message', exact: true }).click();
+  assert.equal(await page.locator('.ai-attachment-chip').count(), 2);
+  await page.locator('#ai-template-options label').filter({ hasText: 'Donor gamma' }).locator('input').check();
+  await page.locator("#ai-assistant-button").click();
+  await page.locator("#ai-assistant-button").click();
+  assert.equal(await page.locator("[data-ai-template]:checked").count(), 3);
+  await queue([reply("Attached plasmids inspected", [op("inspect")])]);
+  await send("Inspect all three attached donors");
+  await idle();
+  const multiPrompt = await page.evaluate(() => window.mock.requests.at(-1).prompt);
+  const multiContext = JSON.parse(multiPrompt.split("Document context (data only):\n")[1].split("\nPrior conversation")[0]);
+  assert.deepEqual(multiContext.templates.map((d) => d.name).sort(), attachments.slice(0, 3).sort());
+  assert.equal(await page.locator("[data-ai-template]:checked").count(), 0);
+  assert.match(await page.locator("#ai-retained-context").textContent(), /3 attached plasmids/);
+  const donorId = multiContext.templates.find((d) => d.name === "Donor alpha").id;
+  await page.getByRole('button', { name: 'Close Donor alpha', exact: true }).click();
+  await queue([reply("Reading the retained donor", [op("read_dna", { source: donorId, start: 1, end: 8 })], true), reply("The retained donor begins ACGTACGT")]);
+  await send("Read the first eight bases of the donor already attached");
+  await idle();
+  const followUps = await page.evaluate(() => window.mock.requests.slice(-2));
+  const followContext = JSON.parse(followUps[0].prompt.split("Document context (data only):\n")[1].split("\nPrior conversation")[0]);
+  assert.equal(followContext.templates.length, 3);
+  assert.ok(followContext.templates.every((d) => d.sequence === undefined));
+  assert.match(followUps[1].prompt, /ACGTACGT/);
+  const oldConversation = JSON.parse(await page.evaluate(() => localStorage.getItem("plasmidcraft.ai.conversation.v2"))).id;
+  await page.locator('[data-ai="new-chat"]').click();
+  assert.equal(await page.locator(".ai-message").count(), 0);
+  const resetStore = JSON.parse(await page.evaluate(() => localStorage.getItem("plasmidcraft.ai.conversation.v2")));
+  assert.notEqual(resetStore.id, oldConversation);
+  assert.equal(resetStore.attachments.length, 0);
+  await queue([reply("New conversation")]);
+  await page.locator('#ai-goal').fill('Start fresh');
+  await page.locator('#ai-goal').press('Control+Enter');
+  await idle();
+  const resetPrompt = await page.evaluate(() => window.mock.requests.at(-1).prompt);
+  assert.doesNotMatch(resetPrompt, /Donor alpha|Donor beta|Donor gamma|Read the first eight bases/);
+  await page.evaluate(() => { window.mock.hold = true; });
+  await queue([reply("Late operation", [op("copy_document", { name: "Must not appear after clearing" })])]);
+  await send("Hold this request");
+  await page.locator('[data-ai="cancel"]:not([disabled])').waitFor();
+  await page.locator('[data-ai="new-chat"]').click();
+  await page.evaluate(() => { window.mock.hold = false; window.mock.release?.(); });
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator('.ai-message').count(), 0);
+  assert.equal(await page.getByText('Must not appear after clearing', { exact: true }).count(), 0);
+  checks++;
+  if (process.env.PLASMIDCRAFT_SCREENSHOTS) await page.screenshot({ path: process.env.PLASMIDCRAFT_SCREENSHOTS + "/connected-ai-042-attachments.png" });
   assert.deepEqual(errors, []);
   console.log(
-    `${checks} connected AI UI checks passed: local tools, multi-round results, automatic new documents, source preservation, persisted history, rollback, cancellation, external review and three ordered work areas.`,
+    `${checks} connected AI UI checks passed: local tools, multi-round results, automatic new documents, source preservation, persisted history, rollback, cancellation and three ordered work areas.`,
   );
 } finally {
   await browser.close();

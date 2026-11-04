@@ -1,4 +1,4 @@
-# PlasmidCraft 0.4
+# PlasmidCraft 0.42
 
 Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Contact: [huiwang.ai@virginia.edu](mailto:huiwang.ai@virginia.edu).
 
@@ -8,20 +8,20 @@ An independent desktop workspace for plasmid viewing, sequence editing, protein 
 
 ## Install
 
-Version 0.4 installers are available from successful GitHub Actions builds and, once published, the release page.
+Version 0.42 installers are available from successful GitHub Actions builds and, once published, the release page.
 
-Download the package matching your computer from the [GitHub release](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.4.0):
+Download the package matching your computer from the [GitHub release](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.42.0):
 
 | Platform | Package | Requirement |
 | --- | --- | --- |
-| Mac Apple Silicon | `PlasmidCraft-0.4.0-macOS-arm64.dmg` | M1 or newer; macOS 12.3+ |
-| Mac Intel | `PlasmidCraft-0.4.0-macOS-x64.dmg` | Intel; macOS 12.3+ |
-| Debian/Ubuntu x86_64 | `PlasmidCraft-0.4.0-Linux-amd64.deb` | Debian/Ubuntu x86_64 with compatible WebKitGTK 4.1 dependencies |
-| Windows | `PlasmidCraft-0.4.0-Windows-x64-setup.exe` | Windows 10/11 x64; WebView2 Runtime |
+| Mac Apple Silicon | `PlasmidCraft-0.42.0-macOS-arm64.dmg` | M1 or newer; macOS 12.3+ |
+| Mac Intel | `PlasmidCraft-0.42.0-macOS-x64.dmg` | Intel; macOS 12.3+ |
+| Debian/Ubuntu x86_64 | `PlasmidCraft-0.42.0-Linux-amd64.deb` | Debian/Ubuntu x86_64 with compatible WebKitGTK 4.1 dependencies |
+| Windows | `PlasmidCraft-0.42.0-Windows-x64-setup.exe` | Windows 10/11 x64; WebView2 Runtime |
 
-Mac: open the disk image and drag **PlasmidCraft 0.4** to Applications. Windows: run the per-user installer. WebView2 may need an Internet connection for installation. Linux (Debian/Ubuntu): run `sudo apt install ./PlasmidCraft-0.4.0-Linux-amd64.deb`. See [installation](docs/INSTALLING.md) for installation commands. Subsequent local biology tools work offline.
+Mac: open the disk image and drag **PlasmidCraft** to Applications. Windows: run the per-user installer. WebView2 may need an Internet connection for installation. Linux (Debian/Ubuntu): run `sudo apt install ./PlasmidCraft-0.42.0-Linux-amd64.deb`. See [installation](docs/INSTALLING.md) for installation commands. Subsequent local biology tools work offline.
 
-**0.4 packages are test installers:** Mac apps are ad-hoc signed, without Apple notarization; Windows has no publisher signature. Operating-system trust warnings are expected. See [installation and signing](docs/RELEASE.md) and [verification status](docs/VALIDATION.md) before distribution. Architecture/package inspection does not replace acceptance testing on each platform.
+**0.42 packages are test installers:** Mac apps are ad-hoc signed, without Apple notarization; Windows has no publisher signature. Operating-system trust warnings are expected. See [installation and signing](docs/RELEASE.md) and [verification status](docs/VALIDATION.md) before distribution. Architecture/package inspection does not replace acceptance testing on each platform.
 
 ## Features
 
@@ -39,7 +39,7 @@ Mac: open the disk image and drag **PlasmidCraft 0.4** to Applications. Windows:
 - Gibson and Golden Gate design, primer tails, prepared backbones/modules, junction previews, sequence validation and saved design drafts.
 - Single/dual-host codon optimization, protein-to-DNA conversion, and local protein molecular weight, pI, residue composition and A280 estimates.
 - Feature matching can search all libraries at once and merge equivalent hits while retaining source names and aliases.
-- Optional NCBI BLAST submission and a docked AI assistant beside the inspector, with Internal AI Operations and External AI modes. Connected AI accepts direct requests, displays newest conversation messages first, and runs validated local tools on copies and opens new unsaved designs, with operation summaries and locally saved conversation history; External AI retains prompt copying and explicit JSON proposal review. Configure accounts through AI → Accounts and Models…; provider/model preferences are remembered locally, and API-key entry loads a provider model picker automatically. Review outgoing data before sending. API connections are saved in the app’s local configuration by default and reconnect automatically after restarting; ChatGPT sessions remember the last-used account/model and reconnect automatically, with renewal when needed. Account access depends on provider eligibility and has not been validated against a live account for this release.
+- Optional NCBI BLAST submission and a docked AI assistant beside the inspector, for connected AI. Connected AI accepts direct requests, displays newest conversation messages first, and runs validated local tools on copies and opens new unsaved designs, with operation summaries and locally saved conversation history. Configure accounts through AI → Accounts and Models…; provider/model preferences are remembered locally, and API-key entry loads a provider model picker automatically. Review your message and attached plasmids before sending. API connections are saved in the app’s local configuration by default and reconnect automatically after restarting; ChatGPT sessions remember the last-used account/model and reconnect automatically, with renewal when needed. Account access depends on provider eligibility and has not been validated against a live account for this release.
 - `.pcraft` saves preserve full supported document state. GenBank/FASTA/SVG and a basic, independently implemented SnapGene-compatible `.dna` exporter provide exchange formats. The `.dna` exporter has explicit limitations; it is not vendor certified.
 
 Native saves use a temporary file and atomic replacement, restricted to destinations chosen through system dialogs. Unsaved-change warnings protect normal document/window closing. There is no automatic recovery of unsaved work after a crash: save documents and library backups regularly.
@@ -58,7 +58,7 @@ Guides: [mutagenic primers](docs/MUTAGENESIS.md), [editing and alignment](docs/S
 
 ## Privacy and scientific limits
 
-Local biology operations do not upload sequences. AI requests and BLAST submit the context explicitly selected for submission to their providers. Sign-in and model discovery contact the account provider. External website buttons open the system browser. There is no automatic telemetry or cloud document synchronization. See [privacy](PRIVACY.md).
+Local biology operations do not upload sequences. AI requests and BLAST submit the context explicitly selected for submission to their providers. Sign-in and model discovery contact the account provider. Provider sign-in and API-key setup use the system browser. There is no automatic telemetry or cloud document synchronization. See [privacy](PRIVACY.md).
 
 Sequence-level models do not predict experimental success, expression yield, reaction kinetics, methylation effects or every proprietary file detail. Inspect enzyme conditions, primers, annotations, alignments and designed DNA before laboratory use. Detailed limits and scientific references are in the individual guides.
 

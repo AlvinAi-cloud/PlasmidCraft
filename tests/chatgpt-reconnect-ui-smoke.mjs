@@ -122,7 +122,7 @@ async function settings() {
 async function connected(model = "saved-model") {
   await page.locator("#ai-summary-detail").filter({ hasText: model }).waitFor();
   assert.equal(
-    await page.locator(".ai-connection-badge").textContent(),
+    await page.locator(".ai-operation-connection > strong").textContent(),
     "Connected",
   );
 }
@@ -208,7 +208,7 @@ try {
     .filter({ hasText: "Signed out" })
     .waitFor();
   assert.equal(
-    await page.locator(".ai-connection-badge").textContent(),
+    await page.locator(".ai-operation-connection > strong").textContent(),
     "Not connected",
   );
   assert.equal(

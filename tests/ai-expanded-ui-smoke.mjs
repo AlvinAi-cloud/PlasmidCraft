@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { fixturePage, chromium } from "./ui-browser.mjs";
 import { serializeProject, parseProject } from "../viewer/project.mjs";
-import { exportGenbank } from "../viewer/core.mjs";
 const source = {
   name: "Gene swap vector", description: "Synthetic vector", sequence: "CCGGATGAAATAAGGCCATGCCCTAA", topology: "circular",
   features: [
@@ -105,9 +104,9 @@ try {
   assert.match(await page.locator('#ai-operations').textContent(),/Cloud result/);
   assert.match(await page.locator('#ai-operations').textContent(),/custom cloud computation/);
   checks++;
-  await page.locator('#ai-dna').uncheck();
-  await run([{tool:'cloud_compute',arguments:{task:'No DNA consent'}}],'Analyze without sharing',[{message:'DNA sharing is needed for cloud computation',operations:[],continue:false}]);
-  assert.equal(await page.evaluate(()=>window.mock.cloud.length),1);
+  await page.locator('[data-ai="new-chat"]').click();
+  assert.equal(await page.locator('.ai-message').count(), 0);
+  assert.equal(await page.locator('#ai-retained-context').textContent(), '');
   checks++;
   await page.waitForSelector('[data-ai="send"]:not([disabled])');
   await page.evaluate(()=>{window.mock.replies=[{message:'Computing',operations:[{tool:'run_code',arguments:{code:'while(true){}'}}],continue:false}];});
@@ -117,16 +116,7 @@ try {
   await page.waitForFunction(()=>document.querySelector('[data-ai="cancel"]').disabled);
   assert.match(await page.locator('#ai-operations').textContent(),/Stopped/);
   checks++;
-  await page.locator('[data-ai="navigate-external"]').click();
-  await page.locator('[data-ai="export-ai-file"]').click();
-  assert.match(await page.evaluate(()=>window.mock.saved.at(-1)),/^LOCUS/);
-  await page.locator('[data-ai="copy-file-prompt"]').click();
-  assert.match(await page.evaluate(()=>window.mock.clipboard),/downloadable GenBank/);
-  await page.evaluate(text=>{window.mock.openText=text;},exportGenbank({...source,name:'Website result'}));
-  await page.locator('[data-ai="import-ai-file"]').click();
-  await page.waitForFunction(()=>document.querySelector('#document-name').textContent==='Website_result_AI_import');
-  assert.equal(await page.locator(`#document-tabs [data-document="${originalId}"]`).count(),1);
-  checks++;
+  assert.equal(await page.locator('[data-command="ai-external"], #ai-response').count(), 0);
   assert.deepEqual(errors,[]);
-  console.log(`${checks} expanded AI/bulk-removal UI checks passed: batch Undo, primer preservation, gene swap, isolated computation, reports/CSV, local-first cloud recovery, DNA consent, Stop and account-file handoff.`);
+  console.log(`${checks} expanded AI/bulk-removal UI checks passed: batch Undo, primer preservation, gene swap, isolated computation, reports/CSV, local-first cloud recovery, conversation reset, Stop and the single AI workspace.`);
 } finally { await browser.close(); }

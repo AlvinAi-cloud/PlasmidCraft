@@ -43,3 +43,12 @@ test("focused toolbar commands remain available in the unchanged native and rend
   assert.ok(!native.includes('SubmenuBuilder::new(app, "Analyze")'));
   assert.ok(!native.includes('SubmenuBuilder::new(app, "Design")'));
 });
+
+ test("AI menus and workspace expose only connected AI", async () => {
+  for (const file of ["viewer/index.html", "viewer/ai-ui.mjs", "viewer/ai-conversation.mjs", "viewer/desktop.css", "src-tauri/src/lib.rs", "docs/AI_ASSISTANT.md"]) {
+    const source = await fs.readFile(new URL("../" + file, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /External AI|ai-external|data-external|renderExternal|externalPromptContext/, file);
+  }
+  const native = await fs.readFile(new URL("../src-tauri/src/lib.rs", import.meta.url), "utf8");
+  assert.match(native, /\.text\("ai-assistant", "AI Assistant…"\)/);
+});

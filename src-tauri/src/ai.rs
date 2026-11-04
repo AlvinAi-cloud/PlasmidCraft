@@ -29,10 +29,6 @@ pub type AiState = Mutex<Session>;
 #[tauri::command]
 pub fn ai_open_site(site: String) -> Result<(), String> {
     let url = match site.as_str() {
-        "chatgpt" => "https://chatgpt.com/",
-        "codex" => "https://chatgpt.com/codex",
-        "claude" => "https://claude.ai/",
-        "gemini" => "https://gemini.google.com/",
         "dashboard-openai" => "https://platform.openai.com/api-keys",
         "dashboard-anthropic" => "https://platform.claude.com/settings/keys",
         "dashboard-gemini" => "https://aistudio.google.com/api-keys",

@@ -138,6 +138,16 @@ try {
     .locator('#app-tools-menu [data-command="compare-plasmids"]')
     .click();
   checks++;
+  await click("transfer");
+  const transferred = await save();
+  assert.equal(transferred.sequence, mutated);
+  assert.equal(transferred.features[0].name, "Downstream marker");
+  assert.deepEqual(transferred.features[0].segments, [{ start: 805, end: 955 }]);
+  assert.ok(transferred.features.every((f) => !f.qualifiers?.alignment_operation));
+  await page.locator(`#document-tabs [data-document="${referenceId}"]`).click();
+  await page.getByRole("button", { name: "Tools", exact: true }).click();
+  await page.locator('#app-tools-menu [data-command="compare-plasmids"]').click();
+  checks++;
   await page.screenshot({ path: testOutput("whole-alignment-improved.png") });
   await click("annotated");
   const derived = await save();

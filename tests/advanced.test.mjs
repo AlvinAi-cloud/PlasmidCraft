@@ -640,6 +640,11 @@ test("adaptive whole-plasmid alignment handles a large insertion and transfers r
   assert.equal(report.result.deleted, 0);
   assert.equal(report.result.touchedBand, false);
   const copy = annotatedQueryCopy(reference, report);
+  const plain = annotatedQueryCopy(reference, report, { markDifferences: false });
+  assert.equal(plain.sequence, copy.sequence);
+  assert.deepEqual(plain.features, copy.features.filter((f) => !f.qualifiers?.alignment_operation));
+  assert.ok(plain.features.length > 0);
+  assert.ok(plain.features.every((f) => !f.qualifiers?.alignment_operation));
   const oriented = orientedPlasmidCopy(query, report);
   assert.equal(copy.sequence, oriented.sequence);
   assert.deepEqual(copy.features[0].segments, [{ start: 1500, end: 1700 }]);
