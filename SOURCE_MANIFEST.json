@@ -656,7 +656,7 @@
     },
     {
       "path": "tests/help-ui-smoke.mjs",
-      "sha256": "3c902d4210afebc9b1eb0b3bd11a7d378af58c97ceac97d799d6fe42abba1f60"
+      "sha256": "f15ed21cbd8a56ff1680fc31a0fd5c5b40da290e209fc72ca22235df12c5f711"
     },
     {
       "path": "tests/help.test.mjs",

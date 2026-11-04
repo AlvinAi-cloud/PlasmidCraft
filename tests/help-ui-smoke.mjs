@@ -69,6 +69,8 @@ try {
         dialogBounds.y + dialogBounds.height,
     "Search stays visible while topics scroll",
   );
+  // Check the illustrated getting-started guide independently of the last topic.
+  await page.locator('#help-topics [data-help-guide="getting-started"]').click();
   const image = page.locator("#help-article img").first();
   await image.scrollIntoViewIfNeeded();
   await page.waitForFunction(() =>
