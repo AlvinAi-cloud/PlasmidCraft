@@ -3781,8 +3781,12 @@ function renamePlasmid(anchor = null) {
     if (save && name && name !== doc.name) {
       snapshot(doc, 'Rename plasmid');
       doc.name = name;
+      render();
+    } else if (!anchor) {
+      // Leaving an unchanged name must not redraw the workspace and close the
+      // menu or tool that the user clicked next.
+      nameHeading.textContent = doc.name;
     }
-    render();
   };
   field.addEventListener('click', event => event.stopPropagation());
   field.addEventListener('blur', () => finish(true));

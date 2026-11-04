@@ -888,7 +888,7 @@
     },
     {
       "path": "viewer/app.mjs",
-      "sha256": "4ed1d28c10f9624962cc6371385e852797e4365dda417d542c333d32c3120749"
+      "sha256": "f70b6eca84d51bebc21284889fcab01d8161af05b22aaa8dc5db578a7f15d2cd"
     },
     {
       "path": "viewer/assembly.mjs",
