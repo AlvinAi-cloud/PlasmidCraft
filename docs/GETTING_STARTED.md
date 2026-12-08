@@ -10,12 +10,14 @@ Choose **File → Open Sequence…**, use the Open toolbar button, or drag a seq
 
 ## Find your way around
 
-- **Map** shows circular or linear DNA. Circular/Linear changes the current document topology as well as the map. The change takes effect immediately in searches, restriction analysis, primers/PCR, ORFs, alignment, annotation, AI context and exports, even before saving. It is remembered independently for each open document, marks the document unsaved and supports Undo/Redo. Save **.pcraft** to retain it when reopening or restarting the app. Old files with a separate saved map choice apply that choice once as an undoable topology change. The original source file stays untouched until an explicit save or export. Circular DNA has no free-end metadata; Undo restores the previous linear ends. Click a feature to inspect it. Tight map mode places labels along the circle and hides restriction-enzyme markings.
+- **Map** shows circular or linear DNA. Circular/Linear changes the current document topology as well as the map. The change takes effect immediately in searches, restriction analysis, primers/PCR, ORFs, alignment, annotation, AI context and exports, even before saving. It is remembered independently for each open document, marks the document unsaved and supports Undo/Redo. Save **.pcraft** to retain it when reopening or restarting the app. Old files with a separate saved map choice apply that choice once as an undoable topology change. The original source file stays untouched until an explicit save or export. Circular DNA has no free-end metadata; Undo restores the previous linear ends. Click a feature to inspect it; click the same feature again to clear the selection. Tight map mode places labels along the circle and hides restriction-enzyme markings.
 - **Sequence** is a continuous, width-adaptive DNA display. CDS translations appear below DNA, with residue numbering every five amino acids. DNA and protein selections highlight together. Choose one-letter or three-letter protein notation in the sequence controls.
 - The **sequence overview** below Map and Sequence lets you select annotated regions and navigate the document.
 - **View** controls panels and lists. The Inspector describes the selection; Files shows open documents.
 - **Edit** contains annotation and DNA changes, selection copying and undo/redo. Floating tool windows move by their title bars and resize from the lower-right corner. Text and controls scale down with the window, with scrolling available for long content. Focus the resize corner and use arrow keys to adjust size; double-click the corner to restore the normal size.
 - **Tools** contains the analysis and design workflows, including feature-library management. The toolbar provides two focused dropdowns: **Analyze** for auto annotation, restriction/PCR analysis, alignment and protein analysis, and **Design** for primers, mutagenesis, cloning/assembly, codon optimization and protein-to-DNA. **AI** contains account setup and the connected AI workspace.
+
+Tool pages appear in the **Open tools** tab row above the workspace. Click Map, Sequence or another document to inspect it, then click the tool tab to return to its working document, draft settings, results and scroll position. The × closes the shortcut; tool drafts remain in memory until the app closes. Use **Save unfinished design** for a cloning draft you need after restarting.
 
 ## Make and save an edit
 
@@ -30,7 +32,7 @@ Use **Save PlasmidCraft Document** to save `.pcraft`, which retains the supporte
 | Compare complete plasmids | Open both documents; Tools → Align Whole Plasmids… | [Editing and alignment](SEQUENCE_VERIFICATION.md) |
 | Align Sanger or DNA reads | Tools → Align Sanger / DNA Reads… | [PCR and assembly](WORKFLOWS.md) |
 | Design ordinary or mutagenic primers | Tools → Primer Design… or Mutagenic Primer Design… | [Mutagenic primers](MUTAGENESIS.md) |
-| Design Gibson / HiFi or Golden Gate cloning | Tools → Design Gibson Cloning… or Design Golden Gate Cloning… | [Cloning design](CLONING_DESIGN.md) |
+| Design Gibson / HiFi or Golden Gate cloning | Tools → Design Gibson/HiFi Cloning… or Design Golden Gate Cloning… | [Cloning design](CLONING_DESIGN.md) |
 | Optimize an annotated coding sequence | Right-click a CDS → codon optimization | [Codon optimization](CODON_OPTIMIZATION.md) |
 | Analyze a protein or submit BLAST | Right-click a CDS → protein analysis or protein BLAST | [Protein analysis and BLAST](PROTEIN_ANALYSIS_AND_BLAST.md) |
 | Import features or auto-annotate | Tools → Feature Libraries… or Auto Annotation… | [Feature libraries and exchange](FEATURE_CATALOG_AND_EXCHANGE.md) |

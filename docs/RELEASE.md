@@ -1,10 +1,10 @@
-# PlasmidCraft 0.5 release guide
+# PlasmidCraft 0.5.1 release guide
 
-Release version: **0.5.0**. Display name: **PlasmidCraft**. Application identifier: `org.plasmidcraft.desktop`. Native DNA documents use format version 3; protein documents use format version 1. Keep `.pcraft` as the full editable document.
+Release version: **0.5.1**. Display name: **PlasmidCraft**. Application identifier: `org.plasmidcraft.desktop`. Native DNA documents use format version 3; protein documents use format version 1. Keep `.pcraft` as the full editable document.
 
 ## Installers
 
-Version 0.5 is a public release. There is no Developer ID or Windows publisher signing identity configured. Mac apps carry ad-hoc signatures to protect bundle integrity, but they are not notarized. Windows executables are unsigned. Checksums identify the supplied files; they do not establish a trusted publisher.
+Version 0.5.1 is a public release. There is no Developer ID or Windows publisher signing identity configured. Mac apps carry ad-hoc signatures to protect bundle integrity, but they are not notarized. Windows executables are unsigned. Checksums identify the supplied files; they do not establish a trusted publisher.
 
 For Mac testing, open the matching DMG, drag the app to Applications, then launch it. If macOS blocks an app you have independently verified, use the app-specific **Open Anyway** control in System Settings → Privacy & Security. Do not disable Gatekeeper globally. On Windows, verify the source and hash before making any app-specific SmartScreen decision. Organizations may prohibit unsigned applications.
 
@@ -14,7 +14,7 @@ Keep your previous working app until you have verified the new version on your c
 
 ## Linux Debian package
 
-Install `PlasmidCraft-0.5.0-Linux-amd64.deb` with `sudo apt install ./PlasmidCraft-0.5.0-Linux-amd64.deb`. The Linux workflow verifies package version and architecture, installs it with APT and checks native startup under Xvfb. Other distributions require their own compatible packaging.
+Install `PlasmidCraft-0.5.1-Linux-amd64.deb` with `sudo apt install ./PlasmidCraft-0.5.1-Linux-amd64.deb`. The Linux workflow verifies package version and architecture, installs it with APT and checks native startup under Xvfb. Other distributions require their own compatible packaging.
 
 ## Native builds
 

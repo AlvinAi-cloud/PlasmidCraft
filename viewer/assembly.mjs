@@ -5,7 +5,8 @@ import {
   ENZYMES,
   featureSequence,
 } from "./core.mjs";
-import { extractDna, reverseDna, editDna } from "./sequence-tools.mjs";
+import { extractDna, reverseDna, editDna, rotateDna } from "./sequence-tools.mjs";
+import { assemblySourceRecord } from "./assembly-source.mjs";
 import {
   mod,
   circularSlice,
@@ -71,6 +72,7 @@ function extraction(source, start, length, name) {
   return extractDna(source, { start, end, name }).record;
 }
 export function digestForAssembly(source, enzymeNames) {
+  source = assemblySourceRecord(source);
   if (source.trace)
     throw new Error(
       "Extract DNA from the trace before preparing cloning fragments.",
@@ -150,7 +152,9 @@ export function digestForAssembly(source, enzymeNames) {
       rightEnd = right
         ? cutEnds(source, right).right
         : structuredClone(source.dnaEnds?.right || blunt());
-    const label = `${source.name} · fragment ${i + 1}`;
+    const lastBase = circular ? mod(start + length - 1, total) + 1 : end;
+    const wraps = circular && start + length > total;
+    const label = `${source.name} · fragment ${i + 1} (bases ${start + 1}–${lastBase}, ${length.toLocaleString()} bp${wraps ? "; crosses origin" : ""})`;
     const record = extraction(source, start, length, label),
       reverseRecord = extraction(
         reverse,
@@ -169,6 +173,7 @@ export function digestForAssembly(source, enzymeNames) {
     fragments.push({
       id: `fragment-${i + 1}`,
       label,
+      sourceRegion: { start, end: lastBase, length, wraps, sourceName: source.name },
       enzymes: enzymeNames,
       forward: { record, leftEnd, rightEnd },
       reverse: {
@@ -311,6 +316,33 @@ function joinedRecord(inputs, offsets, sequence, topology, name, notes) {
     );
   return output;
 }
+
+/** Rotate a completed circle only after validation and annotation transfer. */
+export function preserveAssemblyOrigin(record, inputs, offsets) {
+  if (record.topology !== "circular" || !inputs.length)
+    return { record, origin: null };
+  let index = 0;
+  for (let i = 1; i < inputs.length; i++)
+    if (inputs[i].sequence.length > inputs[index].sequence.length) index = i;
+  const backbone = inputs[index], info = backbone.assemblySource;
+  const preserved = info ? info.base1Offset !== null : true;
+  const local = info?.base1Offset ?? 0;
+  const offset = mod(offsets[index] + local, record.sequence.length);
+  const sourceName = info?.name || backbone.name;
+  const description = preserved
+    ? `Numbering uses original base 1 of ${sourceName}, retained in the largest fragment (${backbone.sequence.length.toLocaleString()} bp).`
+    : `Original base 1 of ${sourceName} was not retained. Numbering starts at the largest retained fragment (${backbone.sequence.length.toLocaleString()} bp).`;
+  if (offset) {
+    const rotated = rotateDna(record, offset).record;
+    rotated.sourceFormat = record.sourceFormat;
+    rotated.sourceFile = record.sourceFile;
+    record = rotated;
+  }
+  // The product is a new numbering reference for subsequent designs.
+  delete record.assemblySource;
+  record.comments.push(description);
+  return { record, origin: { backboneIndex: index, offset, sourceName, sourceBaseOnePreserved: preserved, description } };
+}
 // End repair extends recessed 3′ strands and removes protruding 3′ strands.
 function bluntFragment(fragment) {
   const { leftEnd, rightEnd } = fragment;
@@ -354,6 +386,7 @@ export function ligateFragments(
     phosphorylate = false,
     goldenGate = false,
     bluntEnds = false,
+    preserveOrigin = false,
   } = {},
 ) {
   if (!fragments.length || fragments.length > 12)
@@ -423,7 +456,10 @@ export function ligateFragments(
       },
       record.sequence,
     );
-  return { record, junctions, endRepair: repair };
+  const numbered = preserveOrigin
+    ? preserveAssemblyOrigin(record, fragments.map((f) => f.record), offsets)
+    : { record, origin: null };
+  return { ...numbered, junctions, endRepair: repair };
 }
 export function overlapAssembly(
   records,
@@ -433,6 +469,7 @@ export function overlapAssembly(
     minOverlap = 20,
     maxOverlap = 200,
     overlapLengths = null,
+    preserveOrigin = false,
   } = {},
 ) {
   if (records.length < 2 || records.length > 12)
@@ -531,7 +568,10 @@ export function overlapAssembly(
       "Repetitive junctions allow multiple overlap lengths. The longest was used; verify the intended construct.",
     );
   if (!circular) record.dnaEnds = { left: blunt(), right: blunt() };
-  return { record, junctions };
+  return {
+    ...(preserveOrigin ? preserveAssemblyOrigin(record, inputs, offsets) : { record, origin: null }),
+    junctions,
+  };
 }
 export function goldenGateFragments(source, enzymeName = "BsaI") {
   if (!findEnzyme(enzymeName)?.goldenGate)
@@ -630,6 +670,7 @@ export function checkGoldenGateProduct(record, enzymeName) {
   return record;
 }
 export function fragmentFromRecord(source) {
+  source = assemblySourceRecord(source);
   if (source.trace || source.topology !== "linear")
     throw new Error(
       "Use linear DNA or prepare restriction/PCR fragments first.",

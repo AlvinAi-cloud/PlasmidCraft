@@ -1,4 +1,5 @@
 /** Versioned document storage with whitelisted display preferences; no native paths or session state. */
+import { cleanAssemblySource } from "./assembly-source.mjs";
 import { normalizeSequence, MAX_FILE_BYTES } from "./core.mjs";
 import { cleanAlignmentReport } from "./alignment-storage.mjs";
 import { cleanDnaEnds } from "./dna-ends.mjs";
@@ -163,6 +164,8 @@ function cleanRecord(raw, { history = true } = {}) {
   }
   if (Array.isArray(raw.comments))
     result.comments = raw.comments.map((v) => text(v));
+  if (raw.assemblySource !== undefined)
+    result.assemblySource = cleanAssemblySource(raw.assemblySource, sequence.length);
   if (raw.dnaEnds !== undefined) {
     if (raw.topology !== "linear") fail("only linear DNA has end metadata.");
     result.dnaEnds = cleanDnaEnds(raw.dnaEnds, sequence);

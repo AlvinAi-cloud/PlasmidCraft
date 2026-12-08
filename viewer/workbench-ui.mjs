@@ -25,6 +25,7 @@ import { cloningDraft, parseCloningDraft } from "./cloning-draft.mjs";
 import { parseLigationMatrix } from "./cloning-optimization.mjs";
 import { ReadAssemblyUI } from "./read-assembly-ui.mjs";
 import { COMMON_FEATURE_LIBRARY } from "./common-features.mjs";
+import { digestForAssembly, goldenGateFragments } from "./assembly.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const escape = (value) =>
@@ -58,6 +59,7 @@ const publicRecord = (doc, trace = false) => ({
   warnings: [...(doc.warnings || [])],
   comments: [...(doc.comments || [])],
   ...(doc.dnaEnds ? { dnaEnds: structuredClone(doc.dnaEnds) } : {}),
+  ...(doc.assemblySource ? { assemblySource: structuredClone(doc.assemblySource) } : {}),
   ...(trace && doc.trace ? { trace: structuredClone(doc.trace) } : {}),
 });
 const STORAGE = "plasmidcraft.feature-libraries.v1";
@@ -187,6 +189,7 @@ class Workbench {
       preview: null,
     };
     this.assemblyMode = "prepare";
+    this.digestChoicesCache = new Map();
     this.cloning = {
       method: "gibson",
       sourceId: "",
@@ -355,6 +358,7 @@ class Workbench {
       this.primerMode = "pcr";
       view = "primers";
     }
+    this.api.resetToolScroll?.(view);
     this.api.setView(view);
   }
   async autoAnnotate(libraryId, { allowCloseMatches = true } = {}) {
@@ -659,6 +663,33 @@ class Workbench {
   endLabel(end) {
     return `${end.kind === "blunt" ? "Blunt" : end.kind === "5prime" ? "5′" : "3′"}${end.overhang ? " " + end.overhang : ""}${end.phosphorylated ? " · P" : ""}`;
   }
+  digestChoices(source, preparation, enzymes) {
+    if (!source) return { fragments: [], error: "Choose an open DNA template." };
+    const key = `${recordToken(source)}:${source.name}:${preparation}:${enzymes.join(",")}`;
+    if (this.digestChoicesCache.has(key)) return this.digestChoicesCache.get(key);
+    let result;
+    try {
+      result = preparation === "module"
+        ? goldenGateFragments(publicRecord(source), enzymes[0])
+        : digestForAssembly(publicRecord(source), enzymes);
+    } catch (error) {
+      result = { fragments: [], error: error.message };
+    }
+    if (this.digestChoicesCache.size > 20) this.digestChoicesCache.clear();
+    this.digestChoicesCache.set(key, result);
+    return result;
+  }
+  cloningPartLocation(part) {
+    const source = this.api.documents().find((d) => d.id === part.sourceId);
+    if (["module", "restriction"].includes(part.preparation)) {
+      const enzymes = part.preparation === "module" ? [this.cloning.enzyme] : part.digestEnzymes || [];
+      const fragment = this.digestChoices(source, part.preparation, enzymes).fragments[part.fragmentIndex || 0];
+      return fragment?.label.slice((source?.name.length || 0) + 3) || `Fragment ${(part.fragmentIndex || 0) + 1} · source changed or unavailable`;
+    }
+    const length = part.end >= part.start ? part.end - part.start + 1
+      : (source?.sequence.length || 0) - part.start + 1 + part.end;
+    return `bases ${part.start}–${part.end}, ${length.toLocaleString()} bp · ${part.preparation || "pcr"}`;
+  }
   assemblyMethodControl() {
     const value =
       this.assemblyMode === "design"
@@ -748,7 +779,7 @@ class Workbench {
           button("Design Golden Gate cloning", "cloning-golden"),
       ) +
       controls +
-      `<p class="analysis-note">${state.method === "overlap" ? "Use linear PCR products and restriction-digested fragments. Choose existing ends for PCR products or select enzymes to digest a plasmid. Restriction-cut inputs use their double-stranded cores for homology. The longest exact suffix/prefix overlap within the limits is collapsed at each junction; each fragment must retain a unique internal region. Reaction efficiency and mismatched-overlap repair are not predicted." : state.method === "golden" ? "Each input must have exactly two supported Type IIS cut sites. Choose a fragment lacking recognition sites; the final product is checked for retained/recreated sites. Automatic ordering requires one unique compatible path." : "Ideal complete restriction digests. Sticky-end polarity, complementary overhangs and 5′ phosphates are checked. Uncut linear ends default to blunt/unphosphorylated unless modeled in the document. Re-digesting a modeled sticky-ended input is unsupported; use its existing ends directly."} All products preserve transferred annotations and record junction/procedure notes; clipped source features need review.</p>${prepared}<p class="analysis-note">Overhang strings show the exposed strand written 5′ → 3′; compatible partners appear as reverse complements. P indicates a 5′ phosphate.</p>${order}${settings}<div id="wf-result">${preview ? `<h3>Construct preview</h3><div class="operation-counts"><span>Product<strong>${preview.result.record.sequence.length.toLocaleString()} bp</strong></span><span>Topology<strong>${preview.result.record.topology}</strong></span><span>Annotations<strong>${preview.result.record.features.length}</strong></span><span>Junctions<strong>${preview.result.junctions.length}</strong></span></div><div class="sequence-snippet">${escape(preview.result.record.sequence.slice(0, 160))}${preview.result.record.sequence.length > 160 ? "…" : ""}</div>${notes([...(preview.result.endRepair ? ["All fragment ends were blunted in this prediction: 5′ overhangs filled in and 3′ overhangs trimmed."] : []), ...preview.result.record.warnings])}<ul>${preview.result.junctions.map((j, i) => `<li>Junction ${i + 1}: ${j.length ? `${j.length} bp exact overlap` : `compatible ${escape(j.kind)} ${escape(j.overhang)}`}</li>`).join("")}</ul>` : ""}</div>`
+      `<p class="analysis-note">${state.method === "overlap" ? "Use linear PCR products and restriction-digested fragments. Choose existing ends for PCR products or select enzymes to digest a plasmid. Restriction-cut inputs use their double-stranded cores for homology. The longest exact suffix/prefix overlap within the limits is collapsed at each junction; each fragment must retain a unique internal region. Reaction efficiency and mismatched-overlap repair are not predicted." : state.method === "golden" ? "Each input must have exactly two supported Type IIS cut sites. Choose a fragment lacking recognition sites; the final product is checked for retained/recreated sites. Automatic ordering requires one unique compatible path." : "Ideal complete restriction digests. Sticky-end polarity, complementary overhangs and 5′ phosphates are checked. Uncut linear ends default to blunt/unphosphorylated unless modeled in the document. Re-digesting a modeled sticky-ended input is unsupported; use its existing ends directly."} All products preserve transferred annotations and record junction/procedure notes; clipped source features need review.</p>${prepared}<p class="analysis-note">Overhang strings show the exposed strand written 5′ → 3′; compatible partners appear as reverse complements. P indicates a 5′ phosphate.</p>${order}${settings}<div id="wf-result">${preview ? `<h3>Construct preview</h3><div class="operation-counts"><span>Product<strong>${preview.result.record.sequence.length.toLocaleString()} bp</strong></span><span>Topology<strong>${preview.result.record.topology}</strong></span><span>Annotations<strong>${preview.result.record.features.length}</strong></span><span>Junctions<strong>${preview.result.junctions.length}</strong></span></div><div class="sequence-snippet">${escape(preview.result.record.sequence.slice(0, 160))}${preview.result.record.sequence.length > 160 ? "…" : ""}</div>${notes([...(preview.result.origin ? [preview.result.origin.description] : []), ...(preview.result.endRepair ? ["All fragment ends were blunted in this prediction: 5′ overhangs filled in and 3′ overhangs trimmed."] : []), ...preview.result.record.warnings])}<ul>${preview.result.junctions.map((j, i) => `<li>Junction ${i + 1}: ${j.length ? `${j.length} bp exact overlap` : `compatible ${escape(j.kind)} ${escape(j.overhang)}`}</li>`).join("")}</ul>` : ""}</div>`
     );
   }
   renderCloningDesign(doc) {
@@ -758,6 +789,18 @@ class Workbench {
       s.sourceId =
         sources.find((d) => d.id === doc.id)?.id || sources[0]?.id || "";
       s.end = sources.find((d) => d.id === s.sourceId)?.sequence.length || 100;
+    }
+    let digestSelection = "", canAdd = sources.length > 0;
+    if (["module", "restriction"].includes(s.preparation)) {
+      const source = sources.find((d) => d.id === s.sourceId);
+      const enzymes = s.preparation === "module" ? [s.enzyme]
+        : [...new Set([s.digestEnzyme1, s.digestEnzyme2].filter(Boolean))];
+      const choices = this.digestChoices(source, s.preparation, enzymes);
+      canAdd = choices.fragments.length > 0;
+      if (!choices.fragments[s.fragmentIndex - 1]) s.fragmentIndex = 1;
+      digestSelection = `<div class="clone-digest-choice">` + select("Digest fragment", "clone-fragment",
+        choices.fragments.length ? choices.fragments.map((f, i) => [i + 1, f.label.slice(source.name.length + 3)]) : [[1, "No available fragments"]],
+        s.fragmentIndex) + (choices.error ? notes([choices.error]) : "") + `</div>`;
     }
     const preview = s.preview,
       plan = preview?.plan;
@@ -794,16 +837,16 @@ class Workbench {
             ) + field("5′ flanking bases", "clone-clamp", s.clamp)
       }</div>` +
       this.renderCloningOptions() +
-      `<p class="analysis-note">Design a circular plasmid from 2–8 declared parts, including the retained backbone. Select exactly the DNA you want retained, without pre-added assembly tails. The final sequence is the ordered concatenation of these regions. ${s.method === "gibson" ? "Choose Digest source with restriction enzymes for a backbone, or add an existing linear digest fragment. Overlap tails on the PCR insert use the vector’s double-stranded ends. Homology is shared across adjacent PCR tails; existing source overlap is retained, not automatically removed." : "Golden Gate can optimize scarless junction positions or explicitly add adapter overhangs. Existing fragments/modules keep their modeled ends. Internal-site mutation proposals and empirical count matrices are available below."}</p>` +
+      `<p class="analysis-note">Design a circular plasmid from 2–8 declared parts, including the retained backbone. Select exactly the DNA you want retained, without pre-added assembly tails. The final circle retains the chosen order, with numbering anchored to the largest retained fragment. Original base 1 is kept when it survives; otherwise the backbone fragment starts at base 1. ${s.method === "gibson" ? "Choose Digest source with restriction enzymes for a backbone, or add an existing linear digest fragment. Overlap tails on the PCR insert use the vector’s double-stranded ends. Homology is shared across adjacent PCR tails; existing source overlap is retained, not automatically removed." : "Golden Gate can optimize scarless junction positions or explicitly add adapter overhangs. Existing fragments/modules keep their modeled ends. Internal-site mutation proposals and empirical count matrices are available below."}</p>` +
       `<h3>1. Choose a retained source region</h3><div class="wf-controls">${select(
         "Source template",
         "clone-source",
         sources.map((d) => [d.id, `${d.name} (${d.sequence.length} bp)`]),
         s.sourceId,
-      )}${select("Part preparation", "clone-preparation", [["pcr", "Amplify selected region by PCR"], ["ready", "Use existing linear fragment (including restriction digests)"], ...(s.method === "golden" ? [["module", "Digest complete Type IIS donor module"]] : [["restriction", "Digest source with restriction enzymes"]])], s.preparation)}${field("First base", "clone-start", s.start, { type: "number", extra: 'min="1"' })}${field("Last base (inclusive)", "clone-end", s.end, { type: "number", extra: 'min="1"' })}${field("Part label (optional)", "clone-label", s.label)}${s.preparation === "restriction" ? select("First digest enzyme", "clone-digest1", ENZYMES.filter((enzyme) => enzyme.digestible).map(({ name }) => [name, name]), s.digestEnzyme1) + select("Second digest enzyme (optional)", "clone-digest2", [["", "None"], ...ENZYMES.filter((enzyme) => enzyme.digestible).map(({ name }) => [name, name])], s.digestEnzyme2) : ""}${["module", "restriction"].includes(s.preparation) ? field("Digest fragment number (1-based)", "clone-fragment", s.fragmentIndex, { type: "number" }) : ""}${s.method === "golden" && !s.goldenScarless ? field("Left adapter overhang (optional)", "clone-overhang", s.overhang) : ""}<label class="check-label"><input id="clone-reverse" type="checkbox" ${s.reverse ? "checked" : ""}>Reverse complement</label></div><div class="wf-actions">${button("Use current selection", "cloning-selection")}${button("Add region to construct", "cloning-add", sources.length ? "" : "disabled")}</div><p class="analysis-note">Coordinates refer to the original template, before orientation. First &gt; last crosses the origin only on circular templates. To remove a cassette from a circular backbone, select the retained region around it.</p>` +
-      `<h3>2. Construct order</h3><div class="wf-order" id="cloning-parts">${s.parts.map((p, i) => `<div class="wf-order-row"><strong>${i + 1}. ${escape(p.label || this.api.documents().find((d) => d.id === p.sourceId)?.name || "Closed template")} · ${p.start}–${p.end} · ${escape(p.preparation || "pcr")}</strong><select data-clone-orientation="${i}" aria-label="Orientation of design part ${i + 1}"><option value="forward" ${p.reverse ? "" : "selected"}>Forward</option><option value="reverse" ${p.reverse ? "selected" : ""}>Reverse</option></select>${button("↑", "cloning-up", `data-index="${i}" aria-label="Move design part ${i + 1} up" ${i ? "" : "disabled"}`)}${button("↓", "cloning-down", `data-index="${i}" aria-label="Move design part ${i + 1} down" ${i < s.parts.length - 1 ? "" : "disabled"}`)}${button("Remove", "cloning-remove", `data-index="${i}"`)}</div>`).join("") || "<p>Add the backbone and insert regions in the desired circular order.</p>"}</div>` +
+      )}${select("Part preparation", "clone-preparation", [["pcr", "Amplify selected region by PCR"], ["ready", "Use existing linear fragment (including restriction digests)"], ...(s.method === "golden" ? [["module", "Digest complete Type IIS donor module"]] : [["restriction", "Digest source with restriction enzymes"]])], s.preparation)}${field("First base", "clone-start", s.start, { type: "number", extra: 'min="1"' })}${field("Last base (inclusive)", "clone-end", s.end, { type: "number", extra: 'min="1"' })}${field("Part label (optional)", "clone-label", s.label)}${s.preparation === "restriction" ? select("First digest enzyme", "clone-digest1", ENZYMES.filter((enzyme) => enzyme.digestible).map(({ name }) => [name, name]), s.digestEnzyme1) + select("Second digest enzyme (optional)", "clone-digest2", [["", "None"], ...ENZYMES.filter((enzyme) => enzyme.digestible).map(({ name }) => [name, name])], s.digestEnzyme2) : ""}${digestSelection}${s.method === "golden" && !s.goldenScarless ? field("Left adapter overhang (optional)", "clone-overhang", s.overhang) : ""}<label class="check-label"><input id="clone-reverse" type="checkbox" ${s.reverse ? "checked" : ""}>Reverse complement</label></div><div class="wf-actions">${button("Use current selection", "cloning-selection")}${button("Add region to construct", "cloning-add", canAdd ? "" : "disabled")}</div><p class="analysis-note">Coordinates refer to the original template, before orientation. First &gt; last crosses the origin only on circular templates. To remove a cassette from a circular backbone, select the retained region around it.</p>` +
+      `<h3>2. Construct order</h3><div class="wf-order" id="cloning-parts">${s.parts.map((p, i) => `<div class="wf-order-row"><strong>${i + 1}. ${escape(p.label || this.api.documents().find((d) => d.id === p.sourceId)?.name || "Closed template")} · ${escape(this.cloningPartLocation(p))}</strong><select data-clone-orientation="${i}" aria-label="Orientation of design part ${i + 1}"><option value="forward" ${p.reverse ? "" : "selected"}>Forward</option><option value="reverse" ${p.reverse ? "selected" : ""}>Reverse</option></select>${button("↑", "cloning-up", `data-index="${i}" aria-label="Move design part ${i + 1} up" ${i ? "" : "disabled"}`)}${button("↓", "cloning-down", `data-index="${i}" aria-label="Move design part ${i + 1} down" ${i < s.parts.length - 1 ? "" : "disabled"}`)}${button("Remove", "cloning-remove", `data-index="${i}"`)}</div>`).join("") || "<p>Add the backbone and insert regions in the desired circular order.</p>"}</div>` +
       `<h3>3. Primer settings and design</h3><div class="wf-controls">${field("Minimum annealing length", "clone-min", s.minLength, { type: "number", extra: 'min="15" max="60"' })}${field("Maximum annealing length", "clone-max", s.maxLength, { type: "number", extra: 'min="15" max="60"' })}${field("Target annealing Tm (°C)", "clone-tm", s.targetTm, { type: "number" })}${field("Monovalent sodium (mM)", "clone-sodium", s.sodiumMm, { type: "number" })}${field("Each strand concentration (nM)", "clone-concentration", s.concentrationNm, { type: "number" })}</div><div class="wf-actions">${button("Design primers and preview", "cloning-preview", s.parts.length >= 2 ? "" : "disabled")}${button("Clear design", "cloning-clear")}</div><p class="analysis-note">Annealing regions are ranked by NN3 Tm and sequence flags. Colored 5′ tails are excluded from annealing Tm. Original-template binding counts screen specificity; hairpin/dimer flags count complementary runs, not ΔG.</p>` +
-      `<div id="wf-result">${plan ? `<h3>4. Verified design</h3>${stale ? notes(["A source document changed or closed. Design again before exporting or creating DNA."]) : ""}<div class="operation-counts"><span>Construct<strong>${plan.record.sequence.length.toLocaleString()} bp circular</strong></span><span>PCR reactions<strong>${plan.reactions.filter((r) => r.pcr).length}</strong></span><span>Primers<strong>${plan.reactions.reduce((n, r) => n + r.primers.length, 0)}</strong></span><span>Sequence check<strong>Exact retained regions</strong></span></div><h3>Junctions (5′ → 3′)</h3><div class="data-card wf-scroll"><table class="data-table" id="cloning-junctions"><thead><tr><th>Join</th><th>${s.method === "gibson" ? "Overlap" : "Overhang"}</th><th>Length</th><th>${s.method === "gibson" ? "Overlap Tm" : "Enzyme"}</th></tr></thead><tbody>${plan.junctions.map((j) => `<tr><td>${j.from + 1} → ${j.to + 1}</td><td class="table-sequence">${escape(j.sequence)}</td><td>${j.length} bp</td><td>${j.tm === undefined ? escape(plan.options.enzyme) : j.tm.toFixed(1) + "°C"}</td></tr>`).join("")}</tbody></table></div>${plan.fidelity ? notes([plan.fidelity.available ? `Empirical matching: minimum correct-pair fraction ${(100 * plan.fidelity.minCorrectFraction).toFixed(2)}% in dataset ${plan.fidelity.dataset}. This is not a reaction-success probability.` : plan.fidelity.reason]) : ""}<h3>Primer order sheet (all oligos 5′ → 3′)</h3><div class="data-card wf-scroll"><table class="data-table" id="cloning-primers"><thead><tr><th>Primer / template</th><th>Full oligo: tail + annealing</th><th>Annealing Tm</th><th>Template sites</th><th>PCR size</th><th>Edit</th></tr></thead><tbody>${plan.reactions.flatMap((r) => r.primers.map((p, i) => `<tr><td>${escape(p.name)}<br><small>${escape(r.label)} · ${escape(r.sourceName)}</small></td><td class="table-sequence"><span class="primer-tail">${escape(p.tailSequence)}</span>${escape(p.annealingSequence)}</td><td>${r.properties[i].tm.toFixed(1)}°C</td><td>${r.binding[i].count}${r.binding[i].truncated ? "+ (limited)" : ""}</td><td>${r.pcr.sequence.length} bp</td><td>${button("Edit primer", "cloning-edit-primer", `data-key="${r.partIndex}-${i}"`)}</td></tr>`)).join("")}</tbody></table></div><div class="wf-actions">${button("Export primer CSV", "cloning-csv", disabled)}${button("Export design report (JSON)", "cloning-json", disabled)}${button("Add primers to source documents", "cloning-save-primers", disabled || (preview.primersSaved ? "disabled" : ""))}${button("Create construct + PCR documents", "cloning-create", disabled)}</div><p class="analysis-note">${preview.primersSaved ? "Designed primers added to source documents; each document has its own undo step. " : ""}DNA sources remain unchanged until you explicitly add primers. Created documents need Save. Save unfinished design (.pcdesign) to reopen its source snapshots, settings and primer edits. Export JSON is a separate verified-result report.</p><details class="wf-editor"><summary>Procedure and assumptions</summary><ol><li>Amplify PCR-designated regions with their listed primers; keep prepared fragments/modules as declared. Inspect specificity and primer flags.</li><li>${s.method === "gibson" ? "Assemble the PCR fragments using the designed homology." : `Digest and ligate the PCR fragments using ${escape(plan.options.enzyme)}; recognition sites and flanking bases are removed.`}</li><li>Verify the assembled clone by sequencing. Product preview is a sequence model, not experimental validation.</li></ol>${plan.assumptions.map((a) => `<p>${escape(a)}</p>`).join("")}</details>${notes(plan.warnings)}` : ""}</div>` +
+      `<div id="wf-result">${plan ? `<h3>4. Verified design</h3>${plan.origin ? notes([plan.origin.description]) : ""}${stale ? notes(["A source document changed or closed. Design again before exporting or creating DNA."]) : ""}<div class="operation-counts"><span>Construct<strong>${plan.record.sequence.length.toLocaleString()} bp circular</strong></span><span>PCR reactions<strong>${plan.reactions.filter((r) => r.pcr).length}</strong></span><span>Primers<strong>${plan.reactions.reduce((n, r) => n + r.primers.length, 0)}</strong></span><span>Sequence check<strong>Exact retained regions</strong></span></div><h3>Junctions (5′ → 3′)</h3><div class="data-card wf-scroll"><table class="data-table" id="cloning-junctions"><thead><tr><th>Join</th><th>${s.method === "gibson" ? "Overlap" : "Overhang"}</th><th>Length</th><th>${s.method === "gibson" ? "Overlap Tm" : "Enzyme"}</th></tr></thead><tbody>${plan.junctions.map((j) => `<tr><td>${j.from + 1} → ${j.to + 1}</td><td class="table-sequence">${escape(j.sequence)}</td><td>${j.length} bp</td><td>${j.tm === undefined ? escape(plan.options.enzyme) : j.tm.toFixed(1) + "°C"}</td></tr>`).join("")}</tbody></table></div>${plan.fidelity ? notes([plan.fidelity.available ? `Empirical matching: minimum correct-pair fraction ${(100 * plan.fidelity.minCorrectFraction).toFixed(2)}% in dataset ${plan.fidelity.dataset}. This is not a reaction-success probability.` : plan.fidelity.reason]) : ""}<h3>Primer order sheet (all oligos 5′ → 3′)</h3><div class="data-card wf-scroll"><table class="data-table" id="cloning-primers"><thead><tr><th>Primer / template</th><th>Full oligo: tail + annealing</th><th>Annealing Tm</th><th>Template sites</th><th>PCR size</th><th>Edit</th></tr></thead><tbody>${plan.reactions.flatMap((r) => r.primers.map((p, i) => `<tr><td>${escape(p.name)}<br><small>${escape(r.label)} · ${escape(r.sourceName)}</small></td><td class="table-sequence"><span class="primer-tail">${escape(p.tailSequence)}</span>${escape(p.annealingSequence)}</td><td>${r.properties[i].tm.toFixed(1)}°C</td><td>${r.binding[i].count}${r.binding[i].truncated ? "+ (limited)" : ""}</td><td>${r.pcr.sequence.length} bp</td><td>${button("Edit primer", "cloning-edit-primer", `data-key="${r.partIndex}-${i}"`)}</td></tr>`)).join("")}</tbody></table></div><div class="wf-actions">${button("Export primer CSV", "cloning-csv", disabled)}${button("Export design report (JSON)", "cloning-json", disabled)}${button("Add primers to source documents", "cloning-save-primers", disabled || (preview.primersSaved ? "disabled" : ""))}${button("Create construct + PCR documents", "cloning-create", disabled)}</div><p class="analysis-note">${preview.primersSaved ? "Designed primers added to source documents; each document has its own undo step. " : ""}DNA sources remain unchanged until you explicitly add primers. Created documents need Save. Save unfinished design (.pcdesign) to reopen its source snapshots, settings and primer edits. Export JSON is a separate verified-result report.</p><details class="wf-editor"><summary>Procedure and assumptions</summary><ol><li>Amplify PCR-designated regions with their listed primers; keep prepared fragments/modules as declared. Inspect specificity and primer flags.</li><li>${s.method === "gibson" ? "Assemble the PCR fragments using the designed homology." : `Digest and ligate the PCR fragments using ${escape(plan.options.enzyme)}; recognition sites and flanking bases are removed.`}</li><li>Verify the assembled clone by sequencing. Product preview is a sequence model, not experimental validation.</li></ol>${plan.assumptions.map((a) => `<p>${escape(a)}</p>`).join("")}</details>${notes(plan.warnings)}` : ""}</div>` +
       this.renderDomestication()
     );
   }
@@ -929,6 +972,7 @@ class Workbench {
     }
     if (target.id === "asm-method") {
       this.error = "";
+      this.api.resetToolScroll?.("assembly");
       if (["gibson", "golden"].includes(target.value))
         this.selectCloningMethod(target.value);
       else {
@@ -1074,7 +1118,7 @@ class Workbench {
               ?.sequence.length || 1;
         }
         if (
-          ["clone-method", "clone-source", "clone-preparation"].includes(
+          ["clone-method", "clone-source", "clone-preparation", "clone-digest1", "clone-digest2", "clone-enzyme"].includes(
             target.id,
           )
         )
@@ -2240,6 +2284,7 @@ class Workbench {
           phosphorylate: state.phosphorylate,
           bluntEnds: state.method === "ligation" && state.bluntEnds,
           goldenGate: state.method === "golden",
+          preserveOrigin: true,
         };
       const result =
         state.method === "overlap"

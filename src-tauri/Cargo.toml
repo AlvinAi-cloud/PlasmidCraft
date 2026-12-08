@@ -1,6 +1,6 @@
 [package]
 name = "plasmidcraft-desktop"
-version = "0.5.0"
+version = "0.5.1"
 description = "PlasmidCraft desktop sequence workspace"
 authors = ["PlasmidCraft contributors"]
 edition = "2021"

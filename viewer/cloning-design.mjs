@@ -1,6 +1,7 @@
 import { findEnzyme } from "./enzyme-catalog.mjs";
 import { ENZYMES, reverseComplement, stats } from "./core.mjs";
 import { extractDna, rotateDna, editDna } from "./sequence-tools.mjs";
+import { assemblySourceRecord } from "./assembly-source.mjs";
 import {
   designPrimerPair,
   createPrimer,
@@ -19,6 +20,7 @@ import {
   fragmentFromRecord,
   digestForAssembly,
   gibsonOverlapInput,
+  preserveAssemblyOrigin,
 } from "./assembly.mjs";
 import { csvCell, strictDna } from "./workflow-common.mjs";
 import {
@@ -51,6 +53,7 @@ export function designCloning(
     goldenScarless = true,
     fidelityMatrix = null,
     primerOverrides = {},
+    preserveOrigin = true,
   } = {},
 ) {
   if (!["gibson", "golden"].includes(method))
@@ -121,8 +124,8 @@ export function designCloning(
         source: part.source,
         template: method === "gibson" ? gibsonOverlapInput(prepared.record) : prepared.record,
         label,
-        start,
-        end,
+        start: fragment.sourceRegion?.start ?? start,
+        end: fragment.sourceRegion?.end ?? end,
         reverse: Boolean(part.reverse),
         preparation,
         prepared,
@@ -133,7 +136,7 @@ export function designCloning(
           : [],
       };
     }
-    const result = extractDna(part.source, {
+    const result = extractDna(assemblySourceRecord(part.source), {
       start,
       end,
       reverse: Boolean(part.reverse),
@@ -464,11 +467,24 @@ export function designCloning(
     warnings.push(typeIIS.reactionNote);
   warnings.push(...result.record.warnings);
   result.record.warnings = [...new Set(warnings)];
+  let origin = null;
+  if (preserveOrigin) {
+    let position = 0;
+    const offsets = annotationTemplates.map((part) => {
+      const offset = position;
+      position += part.sequence.length;
+      return offset;
+    });
+    const numbered = preserveAssemblyOrigin(result.record, annotationTemplates, offsets);
+    result.record = numbered.record;
+    origin = numbered.origin;
+  }
   return {
     format: "PlasmidCraftCloningDesign",
     version: 1,
     method,
     name: name.trim(),
+    origin,
     options: {
       overlap,
       enzyme,
@@ -482,6 +498,7 @@ export function designCloning(
       overlapMax,
       targetOverlapTm,
       goldenScarless,
+      preserveOrigin,
     },
     fidelity:
       method === "golden"

@@ -1,6 +1,6 @@
 {
   "product": "PlasmidCraft",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "files": [
     {
       "path": ".gitattributes",
@@ -16,7 +16,7 @@
     },
     {
       "path": ".github/workflows/desktop.yml",
-      "sha256": "9e45e5cc1273465406bb7483690d1ce12c38915e85bdb7b97aecc305b0dc971c"
+      "sha256": "0b045748f478924f9863f79de282a3f5d9e1f5bcf9668307ddbd76a9c96445c6"
     },
     {
       "path": ".github/workflows/linux-deb.yml",
@@ -132,7 +132,7 @@
     },
     {
       "path": "docs/CLONING_DESIGN.md",
-      "sha256": "1dcdc3538c38354621acf277bcf1594f8a90b173f1328b6e75f2586ccdc6d768"
+      "sha256": "72a21115adda3873c96dbb76aea36d2f6eaa76d44c1c2c45a24582821932d5cf"
     },
     {
       "path": "docs/CODON_OPTIMIZATION.md",
@@ -148,11 +148,11 @@
     },
     {
       "path": "docs/GETTING_STARTED.md",
-      "sha256": "5d3d6d836280756b249f06d42db7cd77d75f438c13c5d7aa2e8a35a4ffa40de3"
+      "sha256": "1fac46d43d95751712892bf12ae8c83b365b391e73e88b254918c80d5a9c9a18"
     },
     {
       "path": "docs/INSTALLING.md",
-      "sha256": "b734ff2a03cab7233c2c0a754ecd07d737de6e2e2556e6bcd3dbebe0470e3091"
+      "sha256": "84dd3e9ae2e530e782cc56ad6e60f0c740ad3eb115534d46f0b9427cd8c754c0"
     },
     {
       "path": "docs/MUTAGENESIS.md",
@@ -164,7 +164,7 @@
     },
     {
       "path": "docs/RELEASE.md",
-      "sha256": "8dd8e2363fb535ce2b3c6682783f63a3b3afe9581738800f328a985facfef8e9"
+      "sha256": "14bfa1790bf37139566a44850d5eacb5bb55f7f06486ca0466984bf56557db8d"
     },
     {
       "path": "docs/screenshots/0.36/help.png",
@@ -184,7 +184,7 @@
     },
     {
       "path": "docs/VALIDATION.md",
-      "sha256": "c6ca68881b6102827ea6e95596d2081aa9828a4280bd27b5a76f37583a1f8b8b"
+      "sha256": "a89d5f0c932fb6c69746432a8da1308a956e2418677a2a3128e47242ff180439"
     },
     {
       "path": "docs/WORKFLOWS.md",
@@ -196,7 +196,7 @@
     },
     {
       "path": "Launch PlasmidCraft.command",
-      "sha256": "a3b8a232f41385fe3b3a76d5fee1e98bd5948fd3e24844f585b70518850a0061"
+      "sha256": "5d0e336e64745ff2ad82fb62d69bf66786e57adf20a29efcfcfbcb34a2aa614f"
     },
     {
       "path": "LICENSE",
@@ -204,7 +204,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "65e3ab145d56803c7a614f5db6d50365a9e4051f4f6227da69baa80069494f10"
+      "sha256": "ed3a0222912e59640eebbd523b2b404dfadd4454a724da406a1e69040a8b19d8"
     },
     {
       "path": "pnpm-lock.yaml",
@@ -216,11 +216,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "37089a379d054fc91b1354f410602510b6bd21a8d11de41e69be650d186e106b"
+      "sha256": "d31199bed5e8da484d092136510ba15e4a26838414f2af7a2076dda94fd9d49d"
     },
     {
       "path": "RELEASE_NOTES.md",
-      "sha256": "993b70d6cdbcccb325be7a16e181df272f4d35f3750761877933f12417ac4a9c"
+      "sha256": "2a7501ce71f9cd5574284fb00d5feb4aabf3b2a85a85d7fa022715f6a24b3db7"
     },
     {
       "path": "scripts/build-ai-runtime.mjs",
@@ -292,11 +292,11 @@
     },
     {
       "path": "src-tauri/Cargo.lock",
-      "sha256": "4cfb8117f8d7ff3250df75d0d880f5e25c02cc1a0db5408231065035102ae96b"
+      "sha256": "ebba1c7d9282ca4c9f82c1155269f596bbd338f2ddb4904f45a515f9e1dda265"
     },
     {
       "path": "src-tauri/Cargo.toml",
-      "sha256": "49d043665bfaa42b5176035ccb872b3b4d2136e3248d7dcd087c422abf4aa409"
+      "sha256": "8d593d4e9e9ea2fee18ce6ae69890f761524fb2e8f4ce510f01138b6485378d1"
     },
     {
       "path": "src-tauri/file-associations/Info.plist",
@@ -448,7 +448,7 @@
     },
     {
       "path": "src-tauri/tauri.conf.json",
-      "sha256": "2b245b9769b6a80748a0bc6e18630eee47b9803d68c2b914173cab9a249f523c"
+      "sha256": "9a17f13deb367b05c8e7892648f49552128b01b0ad890e29de54c9061b24abb0"
     },
     {
       "path": "src-tauri/tauri.windows.conf.json",
@@ -523,6 +523,10 @@
       "sha256": "3cc60f261024c824e9e42487a1a3aa22ba3ee2b8740ad2cb62ba9db2027904c4"
     },
     {
+      "path": "tests/assembly-origin.test.mjs",
+      "sha256": "14b9d3463207a9dc048c56bc7033c4ccd418e813b04c78dbeda2f10798a31bde"
+    },
+    {
       "path": "tests/auto-annotation-ui-smoke.mjs",
       "sha256": "19322f3ceaf4935908fb834c0d59c0b34feb2cf38e94f46591f583251f884688"
     },
@@ -572,11 +576,11 @@
     },
     {
       "path": "tests/cloning-design-ui-smoke.mjs",
-      "sha256": "1b201dc4355eceabfd49b8b86df6fc3a23a57bfb7fd85e431370d6611b3e4559"
+      "sha256": "9ed89e95b51f198937aad4fe4236a8c9905cdf8aa528a07a44be39c4d7d4538e"
     },
     {
       "path": "tests/cloning-design.test.mjs",
-      "sha256": "9908715de113357d4d2dd180f022c8c5722e7901dacccd9f07017a7a12037e1e"
+      "sha256": "affe02b3c6b85ce4ce0b0af8e01e862b0f65664dc4f1e4d9267ff8e42bd5c795"
     },
     {
       "path": "tests/codon-reference.mjs",
@@ -616,7 +620,7 @@
     },
     {
       "path": "tests/desktop-bridge-smoke.mjs",
-      "sha256": "a6ea5c9fbbbf3f6690c24920ad444ae03605ba096fad9b8954adb99dd520aec2"
+      "sha256": "c33d965ccd3fe7f70dfd9c1bc42722b029dc4b919bf83a3d40c2f99129e208c0"
     },
     {
       "path": "tests/desktop-launcher.test.mjs",
@@ -637,6 +641,10 @@
     {
       "path": "tests/enzyme-ui-smoke.mjs",
       "sha256": "d7774dac691ce016cbb1d23e16f93d64917f101ae256cd8828ac7e42f7a0d444"
+    },
+    {
+      "path": "tests/feedback-workflows-ui-smoke.mjs",
+      "sha256": "a6884fb24fcc3be85d2f11bb79753ce0f97f130a31a06d0cdc16f70f35c8a61e"
     },
     {
       "path": "tests/fixtures/enzyme-reference.json",
@@ -684,7 +692,7 @@
     },
     {
       "path": "tests/model-overview-ui-smoke.mjs",
-      "sha256": "e901e342fb4d6f42dfed56e937d5e783bb6ae03ef14d02a6114a603c38f2d309"
+      "sha256": "1fbe76674469ea201c6f78dc544173c5151d89a95761542bef7708805b7b7190"
     },
     {
       "path": "tests/mutagenesis-ui-smoke.mjs",
@@ -888,19 +896,23 @@
     },
     {
       "path": "viewer/app.mjs",
-      "sha256": "f70b6eca84d51bebc21284889fcab01d8161af05b22aaa8dc5db578a7f15d2cd"
+      "sha256": "33ae44c044804bb5aea5b085a7d20beb246c182b5de22a7519012bee2b90c50f"
+    },
+    {
+      "path": "viewer/assembly-source.mjs",
+      "sha256": "a95a17c3dc7639ff91adf485787cf4f163006fb65e210ce79c9a080f83dfa51b"
     },
     {
       "path": "viewer/assembly.mjs",
-      "sha256": "92eb4b466436debcf9e1a1e43817212614e3fc56c8d071a3a43bd3a67c8a993b"
+      "sha256": "32b8c7cc2c3bac039dfe1fda7cd492649d824847de842634990a82648e65e9ae"
     },
     {
       "path": "viewer/cloning-design.mjs",
-      "sha256": "f78f89ece3c7e252e6bc560dbd02482b20e8f2ab9cb6b083ae79dd76b4c0e364"
+      "sha256": "2857a0694b1df6ec50555802528c2eca84d550637b15b32eb9bf9ad04b5d6c8e"
     },
     {
       "path": "viewer/cloning-draft.mjs",
-      "sha256": "3ae28db1490b3c866a0235d5c87208b90b257cdecb0ce8a4441b591eee91f612"
+      "sha256": "9ceb51616e3f6855e7b2b4661b9a9a24f2ad91efcc70a0ab9e0708faab4b0f53"
     },
     {
       "path": "viewer/cloning-optimization.mjs",
@@ -936,7 +948,7 @@
     },
     {
       "path": "viewer/desktop.css",
-      "sha256": "476cda25d8c04b1390980d548c3ea9decef5f3396be06fd758c2e774507fc1b8"
+      "sha256": "237493cd25b7953db9d6da9b3be091745608afeeda95597ec6f5c533c4167aa1"
     },
     {
       "path": "viewer/dna-ends.mjs",
@@ -952,7 +964,7 @@
     },
     {
       "path": "viewer/edit-history.mjs",
-      "sha256": "32eba6aaa57b693a4c65dccf74a8329706f9e1ce63d1a96fe1b77fb16c1a0a8e"
+      "sha256": "f44183d03c4f5f19582a8abfe1c7f8c2c85e5d69ed18f583b888c20801514b2d"
     },
     {
       "path": "viewer/enzyme-catalog.mjs",
@@ -976,7 +988,7 @@
     },
     {
       "path": "viewer/help-content.mjs",
-      "sha256": "eafbf99dbf8f6486888968ea89515e390968a39e4547d5608210179ccbcdbdfa"
+      "sha256": "928104a72e70864a59813b72ca43efb6c0d51e4854efaf0adf01a4bd78266f76"
     },
     {
       "path": "viewer/help-markdown.mjs",
@@ -988,7 +1000,7 @@
     },
     {
       "path": "viewer/index.html",
-      "sha256": "5b1726cca4b6a708f6d506b19f04cf17bf77565deed29a37005db5e78d9f7f78"
+      "sha256": "8a23f9642b1122fb778ccd6ab80d32584f17064518b82b9b71ee3fa27127f9c8"
     },
     {
       "path": "viewer/library.mjs",
@@ -1036,7 +1048,7 @@
     },
     {
       "path": "viewer/project.mjs",
-      "sha256": "35a1e8141ddb23a8d54546d6d203470f04aa80584170937da3f72fe4537b46d4"
+      "sha256": "61ef833689d3f3f1ee554a13f59d502f391c6b043c2d328e41190c3a77d82cf6"
     },
     {
       "path": "viewer/protein-analysis.mjs",
@@ -1088,7 +1100,7 @@
     },
     {
       "path": "viewer/sequence-tools.mjs",
-      "sha256": "a55987cf6c193d44b8fe5e97307a59740ad784d93ac04a15b33b8c35d089e845"
+      "sha256": "e8407e07deb904ff0fe7a42be807a9de1f40fd969a8d72263d661f23149ed219"
     },
     {
       "path": "viewer/snapgene-export.mjs",
@@ -1112,7 +1124,7 @@
     },
     {
       "path": "viewer/workbench-ui.mjs",
-      "sha256": "b178fa73874e8406ef536ad1499fe1c3b820576b7e979414e1778be249e3e6cc"
+      "sha256": "dcf38f1d55a5b4fe81f239409655a90913884b3c79c2a7ef1bdac37906e347e7"
     },
     {
       "path": "viewer/workflow-common.mjs",

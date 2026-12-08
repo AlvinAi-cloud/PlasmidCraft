@@ -14,6 +14,7 @@ export function historyRecord(doc) {
     "comments",
     "originFormat",
     "dnaEnds",
+    "assemblySource",
   ];
   const out = {};
   for (const key of keys)

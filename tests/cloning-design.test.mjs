@@ -100,7 +100,7 @@ test("selected circular-origin and reversed regions retain original-template pri
     { source, start, end, reverse: true },
     { source: record("Insert", bDna) },
   ];
-  const plan = designCloning(input);
+  const plan = designCloning(input, { preserveOrigin: false });
   assert.equal(plan.record.sequence, oriented + bDna);
   for (const r of plan.reactions)
     for (const primer of r.primers)
@@ -261,8 +261,8 @@ test("three-part designs handle circular sources, opposite orientation, and codi
       color: "#518ac2",
     });
     const plan = designCloning(input, { method });
-    assert.equal(plan.record.sequence, aDna + bDna + cDna);
-    assert.equal(plan.record.features[0].segments[0].start, 0);
+    assert.equal(plan.record.sequence, cDna + aDna + bDna);
+    assert.equal(plan.record.features[0].segments[0].start, cDna.length);
     assert.deepEqual(plan.record.features[0].qualifiers.codon_start, ["2"]);
     assert.equal(
       featureSequence(plan.record, plan.record.features[0]),
@@ -277,7 +277,7 @@ test("Gibson designs PCR insert homology against a restriction-digested circular
     { source: record("EcoRI vector", "GAATTC" + aDna, "circular"),
       preparation: "restriction", digestEnzymes: ["EcoRI"] },
     { source: record("PCR insert", bDna) },
-  ], { name: "Digested vector assembly" });
+  ], { name: "Digested vector assembly", preserveOrigin: false });
   assert.equal(plan.record.sequence, "C" + aDna + "G" + bDna);
   assert.equal(plan.reactions[0].digest.dnaEnds.left.kind, "5prime");
   assert.equal(plan.reactions[0].primers.length, 0);

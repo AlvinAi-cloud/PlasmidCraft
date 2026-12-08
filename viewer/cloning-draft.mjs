@@ -1,4 +1,5 @@
 import { parseProject, serializeProject } from "./project.mjs";
+import { findEnzyme } from "./enzyme-catalog.mjs";
 const settings = [
   "method",
   "name",
@@ -48,6 +49,7 @@ export function cloningDraft(state, documents) {
         label: p.label,
         preparation: p.preparation || "pcr",
         fragmentIndex: p.fragmentIndex || 0,
+        ...(p.preparation === "restriction" ? { digestEnzymes: p.digestEnzymes } : {}),
         overhang: p.overhang || "",
       };
     });
@@ -134,12 +136,16 @@ export function cleanCloningDraft(raw) {
       p.start > source.sequence.length ||
       p.end < 1 ||
       p.end > source.sequence.length ||
-      !["pcr", "ready", "module"].includes(p.preparation || "pcr") ||
+      !["pcr", "ready", "module", "restriction"].includes(p.preparation || "pcr") ||
       !Number.isInteger(p.fragmentIndex ?? 0) ||
       (p.fragmentIndex ?? 0) < 0 ||
       (p.fragmentIndex ?? 0) > 99
     )
       throw new Error("Invalid cloning-draft part.");
+    if (p.preparation === "restriction" &&
+        (!Array.isArray(p.digestEnzymes) || p.digestEnzymes.length < 1 || p.digestEnzymes.length > 4 ||
+         p.digestEnzymes.some((name) => !findEnzyme(name)?.digestible)))
+      throw new Error("Invalid cloning-draft restriction enzymes.");
     return {
       sourceIndex: p.sourceIndex,
       start: p.start,
@@ -148,6 +154,7 @@ export function cleanCloningDraft(raw) {
       label: String(p.label || source.name).slice(0, 256),
       preparation: p.preparation || "pcr",
       fragmentIndex: p.fragmentIndex || 0,
+      ...(p.preparation === "restriction" ? { digestEnzymes: [...p.digestEnzymes] } : {}),
       overhang: String(p.overhang || "").slice(0, 4),
     };
   });

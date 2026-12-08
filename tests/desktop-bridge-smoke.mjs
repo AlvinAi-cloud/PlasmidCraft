@@ -159,7 +159,8 @@ try {
   checks++;
 
   async function editAnnotation(name) {
-    await page.locator('.annotation-row[data-feature="feature-1"]').click();
+    const row = page.locator('.annotation-row[data-feature="feature-1"]');
+    if (!(await row.getAttribute("class")).split(/\s+/).includes("active")) await row.click();
     await page
       .locator("#inspector")
       .getByRole("button", { name: "Edit", exact: true })
@@ -334,7 +335,8 @@ try {
   );
   assert.equal(await page.locator("#dirty-indicator").isHidden(), true);
   checks++;
-  await page.locator('.annotation-row[data-feature="feature-1"]').click();
+  const copyFeature = page.locator('.annotation-row[data-feature="feature-1"]');
+  if (!(await copyFeature.getAttribute("class")).split(/\s+/).includes("active")) await copyFeature.click();
   await page.evaluate(() => window.__desktopMock.menu("copy-sequence"));
   await page.locator('[data-action="copy-selected-choice"]').click();
   await page.waitForFunction(() => window.__desktopMock.clipboard?.length > 0);

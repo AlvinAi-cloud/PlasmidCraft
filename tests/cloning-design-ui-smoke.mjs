@@ -153,14 +153,14 @@ try {
     golden.reactions[0].primers[0].tailSequence.startsWith("GCGCGCGGTCTC"),
   );
   checks++;
-  // Reordering updates the intended product instead of silently reusing a plan.
+  // Reordering re-verifies the plan; a two-part circle keeps its backbone origin.
   await page.locator('[data-wf-action="cloning-up"][data-index="1"]').click();
   assert.equal(await page.locator("#cloning-primers").count(), 0);
   await analyze();
-  assert.equal(
-    JSON.parse(await download("cloning-json")).record.sequence,
-    b.sequence.slice(11, 101) + a.sequence.slice(11, 161),
-  );
+  const reordered = JSON.parse(await download("cloning-json"));
+  assert.equal(reordered.record.sequence, expected);
+  assert.equal(reordered.origin.backboneIndex, 1);
+  assert.equal(reordered.reactions[0].sourceName, b.name);
   checks++;
   await page.locator('[data-wf-action="cloning-up"][data-index="1"]').click();
   await analyze();

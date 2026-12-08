@@ -5,6 +5,7 @@ import {
   featureLength,
   rangeSequence,
 } from "./core.mjs";
+import { mapAssemblySource } from "./assembly-source.mjs";
 
 function sourceCopy(source) {
   return {
@@ -145,6 +146,8 @@ function transform(
   normalizeSequence(sequence);
   const output = sourceCopy(source);
   Object.assign(output, { sequence, topology, name });
+  const assemblySource = mapAssemblySource(source, pieces, edit);
+  if (assemblySource) output.assemblySource = assemblySource;
   const report = {
     changedFeatures: 0,
     removedFeatures: 0,

@@ -209,6 +209,7 @@ const state = {
   bulkPreview: null,
 };
 const active = () => state.documents.find((d) => d.id === state.active);
+const toolPages = new Map();
 const isDirty = (doc) => !!doc && doc.annotationChanges !== doc.savedRevision;
 let nextId = 1,
   toastTimer,
@@ -220,6 +221,11 @@ let sequenceToolContext = null;
 let annotationContext = null;
 const workbench = createWorkbench({
   active,
+  resetToolScroll: (view) => {
+    const page = toolPages.get(view);
+    if (page) page.scrollTop = 0;
+    $("#main-panel").scrollTop = 0;
+  },
   reviewAnnotationMatches: () => {
     setView("map");
     annotationReview.open();
@@ -548,6 +554,37 @@ function setView(view) {
   renderInspector();
   hydrateIcons();
 }
+
+function renderToolPages() {
+  const doc = active(), view = state.view;
+  let label = null;
+  if (view === "assembly") label = workbench.assemblyMode === "design"
+    ? (workbench.cloning.method === "gibson" ? "Gibson / HiFi design" : "Golden Gate design")
+    : "Cloning / assembly";
+  if (view === "library") label = "Feature libraries";
+  if (view === "primers" && workbench.primerMode !== "list") label = workbench.primerMode === "pcr"
+    ? "PCR simulation" : workbench.primerPurpose === "mutagenesis" ? "Mutagenic primer design" : "Primer design";
+  if (view === "alignment") label = workbench.alignmentMode === "plasmids"
+    ? "Whole-plasmid alignment" : workbench.alignmentMode === "consensus" ? "Read consensus" : "Sanger / read alignment";
+  if (view === "translation") label = state.translationMode === "orfs" ? "Find ORFs" : "Protein translation";
+  if (doc && label) toolPages.set(view, { ...toolPages.get(view), view, label, documentId: doc.id });
+  for (const [key, page] of toolPages)
+    if (!state.documents.some((d) => d.id === page.documentId)) toolPages.delete(key);
+  const bar = $("#tool-page-tabs");
+  bar.hidden = !toolPages.size;
+  bar.innerHTML = `<span class="tool-pages-label">Open tools</span>${[...toolPages.values()].map((page) => {
+    const selected = view === page.view && doc?.id === page.documentId;
+    const source = state.documents.find((d) => d.id === page.documentId);
+    return `<span class="tool-page-tab${selected ? " active" : ""}"><button data-tool-page="${page.view}" aria-current="${selected ? "page" : "false"}" title="Return to ${e(page.label)} · ${e(source.name)}. Draft settings and results are kept while inspecting other views.">${e(page.label)}</button><button data-close-tool-page="${page.view}" aria-label="Close ${e(page.label)} tab" title="Close tool tab">×</button></span>`;
+  }).join("")}`;
+}
+
+function returnToToolPage(key) {
+  const page = toolPages.get(key);
+  if (!page) return;
+  if (state.active !== page.documentId) activate(page.documentId);
+  setView(page.view);
+}
 const selectedPrimerUI = new SelectedPrimerUI({
   active,
   platform,
@@ -675,8 +712,18 @@ function selectionSequence() {
     return "";
   }
 }
-function selectFeature(id) {
+function selectFeature(id, { toggle = false } = {}) {
   const doc = active();
+  if (!doc) return;
+  if (toggle && (state.selection?.featureId === id || state.selection?.pendingFeatureId === id)) {
+    state.selection = null;
+    state.sequenceTarget = null;
+    renderHeader();
+    renderMain();
+    renderInspector();
+    hydrateIcons();
+    return;
+  }
   const feature =
     doc.features.find((f) => f.id === id) ||
     displayRecord(doc).features.find((f) => f.id === id && f.pendingAnnotation);
@@ -784,7 +831,12 @@ function renderMain() {
   }
   const panel = $("#main-panel"),
     doc = active();
+  const previousPage = toolPages.get(panel.dataset.view);
+  if (previousPage && previousPage.documentId === panel.dataset.documentId)
+    previousPage.scrollTop = panel.scrollTop;
+  renderToolPages();
   panel.dataset.view = state.view;
+  panel.dataset.documentId = doc?.id || "";
   if (!doc) {
     annotationReview.sync(state.view);
     panel.innerHTML = `<div class="welcome-card">${icon("dna")}<h2>A clearer view of your sequences</h2><p>Open a GenBank, FASTA, SnapGene DNA, or AB1 file.<br>Or explore the supplied pET-21b(+) example plasmid.</p><button class="button primary" data-action="open">${icon("folder-open")}Open sequence file</button><br><button class="text-button" data-action="example" style="margin:auto">Load example plasmid</button></div>`;
@@ -868,6 +920,8 @@ function renderMain() {
   }
   annotationReview.sync(state.view);
   if (state.view === "primers") mutagenesisUI.mount();
+  const toolPage = toolPages.get(state.view);
+  if (toolPage && toolPage.documentId === doc.id) panel.scrollTop = toolPage.scrollTop || 0;
   hydrateIcons(panel);
 }
 
@@ -2161,6 +2215,7 @@ function historyState(doc) {
     comparisons: doc.comparisons || [],
     historyNodeId: doc.historyNodeId,
     dnaEnds: doc.dnaEnds ? structuredClone(doc.dnaEnds) : undefined,
+    assemblySource: doc.assemblySource ? structuredClone(doc.assemblySource) : undefined,
   };
 }
 function snapshot(doc, label = "") {
@@ -2407,7 +2462,11 @@ function previewSequenceTool() {
         reverse: $("#dna-extract-reverse").checked,
       });
     } else if (kind === "reverse") result = reverseDna(doc);
-    else result = rotateDna(doc, Number($("#dna-origin").value) - 1);
+    else {
+      result = rotateDna(doc, Number($("#dna-origin").value) - 1);
+      // An explicit origin choice establishes the user's new numbering reference.
+      delete result.record.assemblySource;
+    }
     const { record, report } = result;
     const named = (label, names) =>
       names.length
@@ -2796,6 +2855,17 @@ document.addEventListener("click", (event) => {
     activate(target.dataset.document);
     return;
   }
+  if (target.dataset.toolPage) {
+    returnToToolPage(target.dataset.toolPage);
+    return;
+  }
+  if (target.dataset.closeToolPage) {
+    const key = target.dataset.closeToolPage;
+    toolPages.delete(key);
+    if (state.view === key) setView("map");
+    else renderToolPages();
+    return;
+  }
   if (target.dataset.view) {
     setView(target.dataset.view);
     for (const menu of document.querySelectorAll(".dropdown"))
@@ -2833,7 +2903,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (target.dataset.feature) {
-    selectFeature(target.dataset.feature);
+    selectFeature(target.dataset.feature, { toggle: true });
     return;
   }
   if (target.dataset.primer) {
@@ -3643,7 +3713,7 @@ $("#help-button").addEventListener("click", help);
 $("#about-button").addEventListener("click", () =>
   modal(
     "PlasmidCraft",
-    `<p>PlasmidCraft is a desktop workspace for DNA and protein sequence analysis, annotation, and molecular cloning design.</p><p>Prepared by Huiwang Ai at the University of Virginia with ChatGPT Codex. Contact: <a href="mailto:huiwang.ai@virginia.edu">huiwang.ai@virginia.edu</a>.</p><p>Version 0.5.0 · Desktop app. Biology tools process files locally. Optional AI requests and NCBI BLAST submissions send only the context you review and choose to share.</p><p>Current features include maps, annotation libraries, primer design/PCR, Sanger alignment with trace evidence, restriction/overlap/Golden Gate assembly, and protein/ORF analysis. The default example is the supplied pET-21b(+) plasmid.</p>`,
+    `<p>PlasmidCraft is a desktop workspace for DNA and protein sequence analysis, annotation, and molecular cloning design.</p><p>Prepared by Huiwang Ai at the University of Virginia with ChatGPT Codex. Contact: <a href="mailto:huiwang.ai@virginia.edu">huiwang.ai@virginia.edu</a>.</p><p>Version 0.5.1 · Desktop app. Biology tools process files locally. Optional AI requests and NCBI BLAST submissions send only the context you review and choose to share.</p><p>Current features include maps, annotation libraries, primer design/PCR, Sanger alignment with trace evidence, restriction/overlap/Golden Gate assembly, and protein/ORF analysis. The default example is the supplied pET-21b(+) plasmid.</p>`,
   ),
 );
 let dragDepth = 0;
@@ -3727,7 +3797,7 @@ hydrateIcons();
 loadExample();
 if (platform.desktop) {
   $("#runtime-label").textContent = "Desktop app";
-  $("#version-label").textContent = "Desktop 0.5.0";
+  $("#version-label").textContent = "Desktop 0.5.1";
 }
 if (!/Mac|iPhone|iPad/.test(navigator.platform)) {
   for (const label of document.querySelectorAll("[data-shortcut]"))

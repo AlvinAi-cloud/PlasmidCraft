@@ -257,6 +257,8 @@ try {
     el.scrollTop = 0;
   });
   await page.locator('.annotation-row[data-feature="Middle"]').click();
+  assert.equal(await page.locator("#selection-status").textContent(), "No bases selected");
+  await page.locator('.annotation-row[data-feature="Middle"]').click();
   await centered(3000);
   await screenshot("sequence-overview-center");
   checks++;
