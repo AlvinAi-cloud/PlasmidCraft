@@ -8,6 +8,7 @@
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./desktop.css" />
+    <link rel="stylesheet" href="./workspace.css" />
   </head>
   <body>
     <header class="application-bar">
@@ -28,6 +29,8 @@
             <button role="menuitem" data-command="open">
               Open…<kbd aria-hidden="true" data-shortcut="O">⌘O</kbd>
             </button>
+            <button role="menuitem" data-command="open-copy">Open as Copy…</button>
+            <button role="menuitem" data-command="recover">Recover Workspace…</button>
             <button role="menuitem" data-command="paste">
               New from Pasted DNA…
             </button>
@@ -54,6 +57,7 @@
             <button role="menuitem" data-command="export-fasta">
               Export FASTA…
             </button>
+            <button role="menuitem" data-command="export-figure">Export Figure…</button>
             <button role="menuitem" data-command="export-svg">
               Export Map SVG…
             </button>
@@ -122,6 +126,13 @@
             View
           </button>
           <div class="app-menu-popup" id="app-view-menu" role="menu" hidden>
+            <button role="menuitem" data-command="workspace-search">Search Workspace and Commands…</button>
+            <button role="menuitem" data-command="navigate-back">Go Back</button>
+            <button role="menuitem" data-command="navigate-forward">Go Forward</button>
+            <button role="menuitemcheckbox" aria-checked="false" data-command="focus-editor">Focus Editor</button>
+            <button role="menuitem" data-command="view-changes">What Changed?</button>
+            <button role="menuitem" data-command="view-history">Edit History…</button>
+            <button role="menuitem" data-command="preferences">Display and Recovery…</button>
             <button role="menuitem" data-command="view-map">Map</button>
             <button role="menuitem" data-command="view-sequence">
               Sequence
@@ -316,6 +327,8 @@
               AI Connections and Operations
             </button>
 
+            <button role="menuitem" data-command="help-guide-privacy">Privacy and Local Data</button>
+            <button role="menuitem" data-command="help-guide-validation">Verification and Limitations</button>
             <button role="menuitem" data-command="workflow-examples">
               Load Workflow Examples
             </button>
@@ -331,7 +344,7 @@
           </div>
         </div>
       </nav>
-      <span class="version-label" id="version-label">0.5.1</span>
+      <span class="version-label" id="version-label">0.6.0</span>
       <button
         class="icon-button"
         id="about-button"
@@ -376,7 +389,8 @@
             <button
               class="toolbar-button"
               id="export-button"
-              title="Export a format copy"
+              aria-label="Export a format copy"
+            title="Export a format copy"
             >
               <span data-icon="download"></span><span>Export</span
               ><span class="toolbar-chevron" data-icon="chevron"></span>
@@ -390,6 +404,9 @@
               </button>
               <button data-export="fasta">
                 FASTA<small>Sequence only</small>
+              </button>
+              <button data-command="export-figure">
+                Export Figure…<small>SVG or PNG with display options</small>
               </button>
               <button data-export="svg">
                 Map SVG<small>Scalable illustration</small>
@@ -421,6 +438,7 @@
           <button
             class="toolbar-button feature-tool"
             data-action="annotate"
+            aria-label="Add Feature"
             title="Add a feature to the selected region"
           >
             <span data-icon="tag-plus"></span><span>Add Feature</span>
@@ -428,6 +446,7 @@
           <button
             class="toolbar-button"
             data-command="copy-sequence"
+            aria-label="Copy Sequence"
             title="Copy selected DNA or protein"
           >
             <span data-icon="copy"></span><span>Copy Sequence</span>
@@ -435,6 +454,7 @@
           <button
             class="toolbar-button"
             data-command="edit-dna"
+            aria-label="Edit DNA"
             title="Insert, replace or delete DNA"
           >
             <span data-icon="edit"></span><span>Edit DNA</span>
@@ -445,7 +465,8 @@
             <button
               class="toolbar-button app-menu-trigger"
               id="analyze-button"
-              title="Analyze annotations, sequences and proteins"
+              aria-label="Analyze annotations, sequences and proteins"
+            title="Analyze annotations, sequences and proteins"
               aria-haspopup="menu"
               aria-expanded="false"
               aria-controls="analyze-menu"
@@ -466,7 +487,8 @@
             <button
               class="toolbar-button app-menu-trigger"
               id="design-button"
-              title="Design primers, cloning workflows and coding DNA"
+              aria-label="Design primers, cloning workflows and coding DNA"
+            title="Design primers, cloning workflows and coding DNA"
               aria-haspopup="menu"
               aria-expanded="false"
               aria-controls="design-menu"
@@ -484,7 +506,11 @@
             ></div>
           </div>
         </div>
-        <div class="toolbar-spacer"></div>
+        <div class="toolbar-spacer">
+          <button type="button" data-command="workspace-search" id="workspace-search" aria-label="Search workspace and commands" title="Find an open document, annotation or command">
+            <span data-icon="search"></span><span>Search workspace</span><kbd data-shortcut="K">⌘K</kbd>
+          </button>
+        </div>
         <button
           class="toolbar-button inspector-tool"
           data-command="toggle-inspector"
@@ -501,6 +527,7 @@
             aria-controls="ai-panel"
             aria-expanded="false"
             data-command="ai-toggle"
+            aria-label="AI design and workflow assistant"
             title="AI design and workflow assistant"
           >
             <span data-icon="ai-chat"></span><span>AI Assistant</span>
@@ -615,6 +642,8 @@
         </aside>
         <div class="editor-center">
           <div class="searchbar">
+            <button class="icon-button" id="navigate-back" data-command="navigate-back" aria-label="Go back" title="Go back (Alt + ←)" disabled><span data-icon="back"></span></button>
+            <button class="icon-button" id="navigate-forward" data-command="navigate-forward" aria-label="Go forward" title="Go forward (Alt + →)" disabled><span data-icon="arrow"></span></button>
             <div class="search-input">
               <span data-icon="search"></span
               ><input
@@ -646,6 +675,10 @@
             <button class="text-button" id="go-to">
               <span data-icon="target"></span>Go to bases
             </button>
+            <button type="button" id="focus-editor" class="icon-button" data-command="focus-editor"
+              aria-label="Focus editor" aria-pressed="false" title="Focus editor">
+              <span data-icon="expand"></span><span class="exit-focus-label">Exit focus</span>
+            </button>
           </div>
           <nav id="tool-page-tabs" class="tool-page-tabs" aria-label="Open tool pages" hidden></nav>
           <div class="content-grid">
@@ -667,6 +700,7 @@
             >
               <header class="ai-panel-header" id="ai-panel-header">
                 <h2>AI Assistant</h2>
+                <div id="ai-chat-controls"></div>
                 <button
                   class="icon-button"
                   data-ai="close"
@@ -708,9 +742,6 @@
               <button data-view="trace" id="trace-tab" hidden>
                 <span data-icon="activity"></span>Trace
               </button>
-              <button data-view="history">
-                <span data-icon="activity"></span>History
-              </button>
             </nav>
           </div>
         </div>
@@ -721,7 +752,7 @@
           ><span id="runtime-label">Local viewer</span
           ><span class="status-separator">·</span
           ><span id="status-source"></span></span
-        ><span id="selection-status">No bases selected</span
+        ><button id="recovery-status" class="status-edit-button" data-command="recover" hidden></button><span id="selection-status">No bases selected</span
         ><span
           ><button class="status-edit-button" data-command="edit-dna">
             <span id="sequence-edit-status">Edit DNA…</span

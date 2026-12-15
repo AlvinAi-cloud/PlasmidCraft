@@ -398,7 +398,7 @@ export class CodonUI {
       if (action === "create" || action === "apply") {
         const result = this.checked();
         if (action === "apply") this.api.apply(this.api.active(), result);
-        else this.api.addRecords([structuredClone(result.record)]);
+        else this.api.addRecords([structuredClone(result.record)], {comparisonSource:this.api.documents().find(d => d.id === this.context?.id)});
         this.preview = null;
         $("#modal").close();
         return;

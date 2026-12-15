@@ -71,13 +71,13 @@ try {
   );
   // Check the illustrated getting-started guide independently of the last topic.
   await page.locator('#help-topics [data-help-guide="getting-started"]').click();
-  const image = page.locator("#help-article img").first();
-  await image.scrollIntoViewIfNeeded();
-  await page.waitForFunction(() =>
-    [...document.querySelectorAll("#help-article img")].every(
-      (i) => i.complete && i.naturalWidth > 0,
-    ),
-  );
+  const images = page.locator("#help-article img");
+  assert.ok(await images.count()>=2, "Workspace search and map preview illustrations are included");
+  for (const image of await images.all()) {
+    await image.scrollIntoViewIfNeeded();
+    await image.evaluate(el => el.decode());
+    assert.equal(await image.evaluate(el => el.complete && el.naturalWidth > 0 && el.src.startsWith("data:image/")),true);
+  }
   checks++;
   await page.locator('#help-topics [data-help-guide="features"]').click();
   await page.locator("#help-sections summary").click();

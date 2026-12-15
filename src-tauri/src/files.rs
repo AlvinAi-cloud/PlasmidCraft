@@ -1,4 +1,6 @@
 //! Atomic replacement, restricted to paths granted by native user dialogs.
+use sha2::{Digest, Sha256};
+use std::sync::Mutex;
 use std::{
     fs,
     io::Write,
@@ -6,6 +8,21 @@ use std::{
 };
 use tauri_plugin_fs::FsExt;
 const MAX_BYTES: usize = 50 * 1024 * 1024;
+const CONFLICT: &str = "PROJECT_CONFLICT: This file changed or moved since you opened it. Save a copy to preserve both versions.";
+static COMMIT: Mutex<()> = Mutex::new(());
+
+#[tauri::command]
+pub fn resolved_project_path<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    path: String,
+) -> Result<String, String> {
+    let scope = app.fs_scope();
+    let resolved = checked_path(Path::new(&path), |p| scope.is_allowed(p))?;
+    resolved
+        .to_str()
+        .map(str::to_owned)
+        .ok_or_else(|| "Invalid file name.".into())
+}
 fn checked_path(path: &Path, allowed: impl Fn(&Path) -> bool) -> Result<PathBuf, String> {
     if !path.is_absolute() || !allowed(path) {
         return Err("Choose this destination through Save As before writing it.".into());
@@ -30,7 +47,11 @@ fn checked_path(path: &Path, allowed: impl Fn(&Path) -> bool) -> Result<PathBuf,
     }
     Ok(target)
 }
+#[cfg(test)]
 fn replace(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    replace_checked(path, bytes, None)
+}
+fn replace_checked(path: &Path, bytes: &[u8], expected: Option<&str>) -> Result<(), String> {
     if bytes.len() > MAX_BYTES {
         return Err("The document exceeds the 50 MB file limit.".into());
     }
@@ -65,6 +86,25 @@ fn replace(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .as_file()
         .sync_all()
         .map_err(|e| format!("Cannot finish writing the new file: {e}"))?;
+    // Serialize the final compare and rename, including competing app windows.
+    let _commit = COMMIT
+        .lock()
+        .map_err(|_| "Could not acquire the save lock.")?;
+    if let Some(digest) = expected {
+        use std::io::Read;
+        let file = fs::File::open(path).map_err(|_| CONFLICT)?;
+        if !file
+            .metadata()
+            .is_ok_and(|m| m.is_file() && m.len() <= MAX_BYTES as u64)
+        {
+            return Err(CONFLICT.into());
+        }
+        let mut hash = Sha256::new();
+        std::io::copy(&mut file.take(MAX_BYTES as u64 + 1), &mut hash).map_err(|_| CONFLICT)?;
+        if format!("{:x}", hash.finalize()) != digest {
+            return Err(CONFLICT.into());
+        }
+    }
     temporary.persist(path).map_err(|e| {
         format!(
             "Cannot replace the destination; its previous contents were retained: {}",
@@ -77,6 +117,17 @@ fn replace(path: &Path, bytes: &[u8]) -> Result<(), String> {
     }
     Ok(())
 }
+// Fallback for WebViews without SubtleCrypto. Accept in-memory bytes only.
+#[tauri::command]
+pub async fn document_fingerprint(request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) if bytes.len() <= MAX_BYTES => {
+            Ok(format!("{:x}", Sha256::digest(bytes)))
+        }
+        _ => Err("Expected up to 50 MB of binary data.".into()),
+    }
+}
+
 #[tauri::command]
 pub async fn save_file_atomic<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -104,20 +155,51 @@ pub async fn save_file_atomic<R: tauri::Runtime>(
     .map_err(|_| "The save destination is not valid Unicode.")?;
     let scope = app.fs_scope();
     let target = checked_path(Path::new(&path), |p| scope.is_allowed(p))?;
+    let expected = request
+        .headers()
+        .get("x-plasmidcraft-baseline")
+        .map(|h| {
+            h.to_str()
+                .ok()
+                .filter(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+                .map(str::to_owned)
+                .ok_or("Invalid file fingerprint.")
+        })
+        .transpose()?;
     let bytes = data.clone();
-    tauri::async_runtime::spawn_blocking(move || replace(&target, &bytes))
-        .await
-        .map_err(|_| "The native save task did not finish.")?
+    tauri::async_runtime::spawn_blocking(move || {
+        replace_checked(&target, &bytes, expected.as_deref())
+    })
+    .await
+    .map_err(|_| "The native save task did not finish.")?
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
+    fn stale_saves_do_not_overwrite_or_recreate_a_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("changes.pcraft");
+        let digest = format!("{:x}", Sha256::digest(b"original"));
+        replace(&path, b"original").unwrap();
+        replace_checked(&path, b"changed", Some(&digest)).unwrap();
+        assert!(replace_checked(&path, b"lost", Some(&digest))
+            .unwrap_err()
+            .contains("PROJECT_CONFLICT"));
+        assert_eq!(fs::read(&path).unwrap(), b"changed");
+        fs::remove_file(&path).unwrap();
+        assert!(replace_checked(&path, b"lost", Some(&digest)).is_err());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+    #[test]
     fn binary_ipc_requires_selected_file_scope_and_handles_unicode_paths() {
         use base64::Engine;
         let app = tauri::test::mock_builder()
             .plugin(tauri_plugin_fs::init())
-            .invoke_handler(tauri::generate_handler![save_file_atomic])
+            .invoke_handler(tauri::generate_handler![
+                save_file_atomic,
+                document_fingerprint
+            ])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
@@ -151,6 +233,13 @@ mod tests {
             );
             request
         };
+        let mut fingerprint = request();
+        fingerprint.cmd = "document_fingerprint".into();
+        let digest = tauri::test::get_ipc_response(&window, fingerprint)
+            .unwrap()
+            .deserialize::<String>()
+            .unwrap();
+        assert_eq!(digest, format!("{:x}", Sha256::digest(b"complete project")));
         assert!(tauri::test::get_ipc_response(&window, request()).is_err());
         assert!(!path.exists());
         app.fs_scope().allow_file(&path).unwrap();

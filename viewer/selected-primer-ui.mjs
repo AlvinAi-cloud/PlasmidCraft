@@ -1,3 +1,4 @@
+import { uuid as makeUuid } from "./identity.mjs";
 import { selectedPrimer } from "./selected-primer.mjs";
 import { rangeSequence, reverseComplement } from "./core.mjs";
 import { recordToken } from "./workflow-common.mjs";
@@ -46,7 +47,7 @@ export class SelectedPrimerUI {
         original?.annealingSequence ||
         original?.sequence?.slice(-reference.length) ||
         (this.strand === 1 ? reference : reverseComplement(reference));
-      this.id = original?.id || crypto.randomUUID();
+      this.id = original?.id || makeUuid();
       this.api.modal(
         original ? "Edit Selected Primer" : "Create Primer from Selection",
         `<div id="selected-primer-workspace"><p>${e(source.name)} · selected reference bases ${selection.start + 1}–${selection.end} (${reference.length} bases). Edit the primer DNA to introduce substitutions, insertions or deletions; the source DNA stays unchanged.</p><div class="wf-controls"><label>Primer name<input id="selected-primer-name" value="${e(original?.name || `Primer_${selection.start + 1}_${selection.end}`)}"></label><label>Orientation<select id="selected-primer-strand"><option value="1" ${this.strand === 1 ? "selected" : ""}>Forward</option><option value="-1" ${this.strand === -1 ? "selected" : ""}>Reverse</option></select></label></div><label>Editable primer region, 5′→3′ (insert, delete or replace bases)<textarea id="selected-primer-sequence" spellcheck="false">${e(annealing)}</textarea></label><label>5′ tail (optional)<input id="selected-primer-tail" value="${e(tail)}" spellcheck="false"></label><label>Description<input id="selected-primer-description" value="${e(

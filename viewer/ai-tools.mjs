@@ -1,3 +1,4 @@
+import { uuid as makeUuid } from "./identity.mjs";
 export const MAX_AI_TEMPLATES = 8;
 import { replaceGene } from "./gene-replacement.mjs";
 import { executeComputation } from "./ai-custom-tools.mjs";
@@ -155,7 +156,7 @@ export class ConnectedWorkspace {
     this.cloudCompute = cloudCompute;
     this.cloudAttempts = 0;
     this.completed = [];
-    this.runId = crypto.randomUUID();
+    this.runId = makeUuid();
     this.explicitName = null;
     this.draft = clone(source);
     this.libraries = libraries;

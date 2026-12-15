@@ -1,6 +1,7 @@
+import { syntheticTestRecord } from "./fixtures/synthetic-plasmid.mjs";
 // Interaction checks for the compact desktop editor. Requires the browser preview.
 import assert from "node:assert/strict";
-import { fixturePage, chromium, testOutput } from "./ui-browser.mjs";
+import { fixturePage, chromium, testOutput, readDisplayedSequence } from "./ui-browser.mjs";
 const browser = await chromium.launch({
   headless: true,
   ...(process.env.PLASMIDCRAFT_CHROME
@@ -33,6 +34,10 @@ try {
       .evaluate((element) => element === document.activeElement),
     true,
   );
+  for (const name of ["Open as Copy…","Recover Workspace…"]) {
+    await page.keyboard.press("ArrowDown");
+    assert.ok(await page.getByRole("menuitem",{name,exact:true}).evaluate(el=>el===document.activeElement));
+  }
   await page.keyboard.press("ArrowDown");
   assert.equal(
     await page
@@ -123,7 +128,9 @@ try {
   checks++;
   await page.locator('#view-tabs [data-view="sequence"]').click();
   await page.locator(".sequence-card").waitFor();
-  assert.equal(await page.locator("[data-position]").count(), 4826);
+  const displayed = await readDisplayedSequence(page);
+  assert.equal(displayed.sequence, syntheticTestRecord().sequence);
+  assert.ok(displayed.peak < 4826);
   const promoterTracks = page.locator(
     '.sequence-annotation[data-feature="feature-0"]',
   );

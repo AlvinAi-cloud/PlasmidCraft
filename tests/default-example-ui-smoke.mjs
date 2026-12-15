@@ -1,7 +1,7 @@
 // Uses the actual shipped example, without the synthetic regression fixture.
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import { chromium, testOutput } from "./ui-browser.mjs";
+import { chromium, testOutput, readDisplayedSequence } from "./ui-browser.mjs";
 import { parseFile } from "../viewer/core.mjs";
 const [source] = parseFile(
   await fs.readFile(new URL("../examples/pET-21b(+).dna", import.meta.url)),
@@ -34,10 +34,11 @@ try {
   checks++;
   await page.screenshot({ path: testOutput("pET-21b-default-map.png") });
   await page.locator('#view-tabs [data-view="sequence"]').click();
-  const dna = await page.locator("[data-position]").allTextContents();
-  assert.equal(dna.join(""), source.sequence);
-  assert.ok((await page.locator('[aria-label="Inline CDS AmpR"]').count()) > 0);
-  assert.ok((await page.locator('[aria-label="Inline CDS lacI"]').count()) > 0);
+  const {sequence,tracks,peak}=await readDisplayedSequence(page);
+  assert.equal(sequence,source.sequence);
+  assert.ok(peak<source.sequence.length);
+  assert.ok(tracks.includes("Inline CDS AmpR"));
+  assert.ok(tracks.includes("Inline CDS lacI"));
   checks++;
   await page.getByRole("button", { name: "Help", exact: true }).click();
   await page.locator('#app-help-menu [data-command="example"]').click();

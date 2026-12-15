@@ -25,6 +25,9 @@ export class AnnotationReviewUI {
       this.dismissed = false;
     }
     if (!preview) {
+      // A hidden dialog from a different document must not expose active actions.
+      const confirm = this.dialog?.querySelector("#annotation-review-confirm");
+      if (confirm) confirm.disabled = true;
       this.dialog?.close();
       return;
     }
@@ -54,7 +57,7 @@ export class AnnotationReviewUI {
       document.body.append(this.dialog);
       this.dialog.addEventListener("click", (event) => {
         const button = event.target.closest("[data-annotation-review]");
-        if (!button) return;
+        if (!button || !this.dialog.open || !this.context) return;
         event.stopPropagation();
         const action = button.dataset.annotationReview;
         if (action === "discard") {
@@ -88,7 +91,7 @@ export class AnnotationReviewUI {
       });
       this.dialog.addEventListener("change", (event) => {
         const index = event.target.dataset.annotationReviewMatch;
-        if (index === undefined || !this.valid()) return;
+        if (index === undefined || !this.dialog.open || !this.valid()) return;
         if (event.target.checked) this.context.selected.add(Number(index));
         else this.context.selected.delete(Number(index));
         this.updateCount();

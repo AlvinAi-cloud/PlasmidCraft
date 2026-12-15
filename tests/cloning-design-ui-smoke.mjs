@@ -117,7 +117,11 @@ try {
   assert.equal((await save()).primers.length, 2);
   await activate(aId);
   assert.equal((await save()).primers.length, 2);
+  // A menu invocation on a different document creates an independent draft.
   await command("design-gibson");
+  assert.equal(await page.locator("#cloning-parts .wf-order-row").count(), 0);
+  await page.locator('[data-tool-page="assembly"]').click();
+  assert.equal(await page.locator("#clone-name").inputValue(), "Designed Gibson plasmid");
   checks++;
   const before = await page.locator("#document-tabs [data-document]").count();
   await click("cloning-create");
@@ -142,6 +146,7 @@ try {
     .click();
   assert.equal((await save()).sequence, gibson.reactions[0].pcr.sequence);
   checks++;
+  await page.locator('[data-tool-page="assembly"]').click();
   await command("design-golden");
   await page.locator("#clone-name").fill("Designed Golden Gate plasmid");
   await analyze();

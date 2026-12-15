@@ -1,0 +1,9 @@
+{
+  "identifier": "org.plasmidcraft.preview06",
+  "bundle": {
+    "fileAssociations": [],
+    "macOS": {
+      "infoPlist": null
+    }
+  }
+}

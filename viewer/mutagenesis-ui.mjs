@@ -1,3 +1,4 @@
+import { uuid as makeUuid } from "./identity.mjs";
 import {
   designMutagenesis,
   mutagenesisRecord,
@@ -195,7 +196,7 @@ export class MutagenesisUI {
           source,
           this.preview,
           Number($("#mutagenesis-pool").value),
-          { prefix: crypto.randomUUID() },
+          { prefix: makeUuid() },
         );
         this.api.snapshot(source, "Save mutagenic primer pair");
         source.primers.push(...primers);
@@ -217,7 +218,7 @@ export class MutagenesisUI {
         const record = (
           action === "pcr-product" ? mutagenesisPcrRecord : mutagenesisRecord
         )(source, this.preview, Number($("#mutagenesis-pool").value));
-        this.api.addRecords([record]);
+        this.api.addRecords([record], {comparisonSource:source});
         this.api.toast(
           "Created a separate mutant DNA design. Export oligos from the preview; verify the experimental clone by sequencing.",
         );

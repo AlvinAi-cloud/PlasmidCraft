@@ -157,7 +157,8 @@ try {
   await page.keyboard.press("Backspace");
   assert.equal((await save()).sequence, "A" + edit.sequence);
   checks++;
-  await page.locator('[data-view="history"]').click();
+  await page.getByRole("button",{name:"View",exact:true}).click();
+  await page.locator('#app-view-menu [data-command="view-history"]').click();
   await page
     .locator('[data-action="history-restore"][data-history-id="0"]')
     .click();

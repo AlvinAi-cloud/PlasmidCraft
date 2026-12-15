@@ -105,6 +105,8 @@ try {
   await page.locator('#view-tabs [data-view="sequence"]').click();
   await select(second.name);
   await select(first.name);
+  assert.equal(await page.locator("#sequence-editor").isVisible(), true, "each document keeps its active view");
+  await page.locator('#view-tabs [data-view="map"]').click();
   await layout("circular");
   assert.equal(await page.locator("#dirty-indicator").isVisible(), true);
   assert.equal(await page.locator("#undo-button").isEnabled(), true);

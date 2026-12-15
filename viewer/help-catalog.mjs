@@ -3,7 +3,7 @@ export const HELP_CATALOG = [
   [
     "getting-started",
     "Getting started",
-    "Open, explore, edit and save your first plasmid.",
+    "Navigation, shortcuts, saving, recovery and figure export.",
     "docs/GETTING_STARTED.md",
   ],
   [

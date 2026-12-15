@@ -171,6 +171,7 @@ async fn run_cloud(
 
 #[tauri::command]
 pub async fn ai_compute(
+    profile_id: String,
     model: String,
     task: String,
     input: Value,
@@ -202,6 +203,7 @@ pub async fn ai_compute(
             .connection
             .clone()
             .ok_or("Connect an AI provider first.")?;
+        super::check_profile(&c, &profile_id)?;
         if c.provider != "openai"
             || c.endpoint != "https://api.openai.com/v1"
             || c.api_key.is_empty()

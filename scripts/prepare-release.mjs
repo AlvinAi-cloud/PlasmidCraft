@@ -54,7 +54,7 @@ const files = [
     "SEQUENCE_VERIFICATION.md",
     "VALIDATION.md",
     "WORKFLOWS.md",
-    "screenshots/0.36",
+    "screenshots/0.6",
   ].map((name) => `docs/${name}`),
 ];
 const excluded = new Set([

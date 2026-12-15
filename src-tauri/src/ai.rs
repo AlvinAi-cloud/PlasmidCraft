@@ -6,6 +6,7 @@ mod models;
 use crate::ai_vault::{DeviceVault, Vault};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::{sync::Mutex, time::Duration};
 use tauri::{Manager, State};
 use tokio::sync::watch;
@@ -79,6 +80,8 @@ pub(crate) fn disconnect_chatgpt(state: &AiState, id: &str) -> Result<(), String
 }
 #[derive(Serialize)]
 pub struct Connected {
+    #[serde(rename = "profileId")]
+    profile_id: String,
     provider: String,
     endpoint: String,
     model: String,
@@ -86,6 +89,8 @@ pub struct Connected {
 }
 #[derive(Deserialize, Serialize)]
 struct SavedConnection {
+    #[serde(default)]
+    profile_salt: String,
     version: u8,
     connection: Connection,
     model: String,
@@ -128,13 +133,44 @@ fn validate(mut c: Connection) -> Result<Connection, String> {
     }
     Ok(c)
 }
+// A device-specific scope keeps chat history separate for each configured API key.
+// Webview code only receives the opaque profile ID, never a key or the private salt.
+fn random_id() -> Result<String, String> {
+    let mut nonce = [0u8; 24];
+    getrandom::fill(&mut nonce).map_err(|_| "Cannot prepare a conversation profile.")?;
+    Ok(nonce.iter().map(|b| format!("{b:02x}")).collect())
+}
+fn profile_id(connection: &Connection, salt: &str) -> String {
+    let mut hash = Sha256::new();
+    for field in [
+        salt,
+        &connection.provider,
+        &connection.endpoint,
+        &connection.api_key,
+    ] {
+        hash.update((field.len() as u64).to_be_bytes());
+        hash.update(field.as_bytes());
+    }
+    format!("{:x}", hash.finalize())
+}
+fn check_profile(connection: &Connection, expected: &str) -> Result<(), String> {
+    if expected.is_empty() || connection.account_id.as_deref() != Some(expected) {
+        return Err(
+            "The active AI connection changed. Reopen the assistant before sending.".into(),
+        );
+    }
+    Ok(())
+}
 fn install_connection(
-    connection: Connection,
+    mut connection: Connection,
+    profile_id: String,
     model: String,
     remembered: bool,
     state: &AiState,
 ) -> Result<Connected, String> {
+    connection.account_id = Some(profile_id.clone());
     let out = Connected {
+        profile_id,
         provider: connection.provider.clone(),
         endpoint: connection.endpoint.clone(),
         model,
@@ -148,18 +184,32 @@ fn install_connection(
     s.connection = Some(connection);
     Ok(out)
 }
-fn save_connection(vault: &dyn Vault, connection: &Connection, model: &str) -> Result<(), String> {
+fn save_connection(
+    vault: &dyn Vault,
+    connection: &Connection,
+    model: &str,
+) -> Result<String, String> {
     if model.trim().is_empty() || model.len() > 256 || model.chars().any(char::is_control) {
         return Err("Choose a model before remembering this connection.".into());
     }
+    let salt = match vault
+        .read()?
+        .and_then(|bytes| serde_json::from_slice::<SavedConnection>(&bytes).ok())
+    {
+        Some(saved) if saved.profile_salt.len() == 48 => saved.profile_salt,
+        _ => random_id()?,
+    };
+    let id = profile_id(connection, &salt);
     let saved = SavedConnection {
+        profile_salt: salt,
         version: 1,
         connection: connection.clone(),
         model: model.into(),
     };
     let bytes =
         serde_json::to_vec(&saved).map_err(|_| "Could not prepare the saved API connection.")?;
-    vault.write(&bytes)
+    vault.write(&bytes)?;
+    Ok(id)
 }
 fn restore_connection(vault: &dyn Vault, state: &AiState) -> Result<Option<Connected>, String> {
     let Some(bytes) = vault.read()? else {
@@ -176,7 +226,13 @@ fn restore_connection(vault: &dyn Vault, state: &AiState) -> Result<Option<Conne
         return Err("The saved API connection is unsupported. Forget it and reconnect.".into());
     }
     let connection = validate(saved.connection)?;
-    install_connection(connection, saved.model, true, state).map(Some)
+    let id = if saved.profile_salt.len() == 48 {
+        profile_id(&connection, &saved.profile_salt)
+    } else {
+        // Upgrade an older saved configuration after it has passed validation.
+        save_connection(vault, &connection, &saved.model)?
+    };
+    install_connection(connection, id, saved.model, true, state).map(Some)
 }
 fn device_vault(app: &tauri::AppHandle) -> Result<DeviceVault, String> {
     let directory = app
@@ -198,10 +254,12 @@ pub fn ai_connect(
     let connection = validate(connection)?;
     let remember = remember.unwrap_or(true);
     let model = model.unwrap_or_default();
-    if remember {
-        save_connection(&device_vault(&app)?, &connection, &model)?;
-    }
-    install_connection(connection, model, remember, &state)
+    let id = if remember {
+        save_connection(&device_vault(&app)?, &connection, &model)?
+    } else {
+        random_id()?
+    };
+    install_connection(connection, id, model, remember, &state)
 }
 #[tauri::command]
 pub async fn ai_list_models(
@@ -343,6 +401,7 @@ async fn send(c: &Connection, model: &str, system: &str, prompt: &str) -> Result
 }
 #[tauri::command]
 pub async fn ai_request(
+    profile_id: String,
     model: String,
     system: String,
     prompt: String,
@@ -371,6 +430,7 @@ pub async fn ai_request(
             .connection
             .clone()
             .ok_or("Connect an AI provider first.")?;
+        check_profile(&c, &profile_id)?;
         if c.provider == "gemini" && model.contains(['/', ':']) {
             return Err("Use the Gemini model ID without models/ prefix.".into());
         }
@@ -464,6 +524,33 @@ mod tests {
         assert!(restarted.lock().unwrap().connection.is_none());
     }
     #[test]
+    fn conversation_profiles_survive_restart_but_do_not_cross_credentials() {
+        let vault = MemoryVault::default();
+        let mut connection = c("openai", "https://api.openai.com/v1");
+        let a = save_connection(&vault, &connection, "first").unwrap();
+        let state = AiState::default();
+        assert_eq!(
+            restore_connection(&vault, &state)
+                .unwrap()
+                .unwrap()
+                .profile_id,
+            a
+        );
+        let current = state.lock().unwrap().connection.clone().unwrap();
+        assert!(check_profile(&current, &a).is_ok());
+        assert!(check_profile(&current, "").is_err());
+        connection.api_key = "different-synthetic-key".into();
+        let b = save_connection(&vault, &connection, "first").unwrap();
+        assert_ne!(a, b);
+        assert!(check_profile(&current, &b).is_err());
+        connection.api_key = "synthetic-key".into();
+        assert_eq!(save_connection(&vault, &connection, "second").unwrap(), a);
+        assert_ne!(
+            save_connection(&MemoryVault::default(), &connection, "second").unwrap(),
+            a
+        );
+    }
+    #[test]
     fn secure_store_failures_and_invalid_saved_endpoints_fail_closed() {
         let vault = MemoryVault {
             fail_write: true,
@@ -483,6 +570,7 @@ mod tests {
         assert!(state.lock().unwrap().connection.is_some());
         assert!(vault.read().unwrap().is_some());
         let invalid = SavedConnection {
+            profile_salt: String::new(),
             version: 1,
             connection: c("openai", "https://example.invalid/v1"),
             model: "model".into(),

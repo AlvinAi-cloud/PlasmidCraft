@@ -1,5 +1,7 @@
 import { connectionSettings, chatGPTAccountSection } from "./ai-settings-view.mjs";
-import { ConversationAttachments, conversationHistory } from "./ai-conversation.mjs";
+import { ChatSessions } from "./chat-sessions.mjs";
+import { connectionProfile } from "./chat-archive.mjs";
+import { ConversationAttachments, conversationHistory, documentKey } from "./ai-conversation.mjs";
 import {
   showFloatingDialog,
   prepareFloatingDialogHeader,
@@ -80,11 +82,10 @@ export class AiUI {
     this.resultDocuments = [];
     this.toolOutputs = [];
     this.attachedIds = new Set();
-    this.historyStore = "plasmidcraft.ai.conversation.v2";
+    this.chats = new ChatSessions(this);
     this.conversationAttachments = new ConversationAttachments();
-    this.historyDocId = null;
     this.historyKey = null;
-    this.historyEpoch = 0;
+    this.historyLoading = false;
     this.connectedIncludeDna = true;
     this.cloudFallback = true;
     this.accountId = "";
@@ -146,7 +147,7 @@ export class AiUI {
     document.addEventListener("input", (event) => {
       if (!event.target.closest("#ai-workspace, #ai-settings-dialog")) return;
       this.read();
-      if (event.target.matches("[data-ai-template]")) this.refreshTemplatePicker();
+      if (event.target.matches("[data-ai-template]")) this.refreshContext();
       if (["ai-key", "ai-endpoint"].includes(event.target.id)) {
         this.invalidateApiModels();
         if (!this.modelManual && $("#ai-key")?.value.trim())
@@ -154,6 +155,12 @@ export class AiUI {
       }
     });
     document.addEventListener("change", (event) => {
+      if (event.target.id === "ai-chat-picker") {
+        this.read();
+        try { this.chats.switchTo(event.target.value); }
+        catch (err) { this.error = err.message; this.renderConnected(); }
+        return;
+      }
       if (event.target.name === 'ai-connection-type') {
         if(this.connection || this.pending || this.authBusy || this.restoring) return;
         this.read(); this.invalidateApiModels(); this.modelManual=false;
@@ -327,6 +334,7 @@ export class AiUI {
     this.cancel();
     $("#ai-panel").hidden = true;
     $("#ai-panel-body").innerHTML = "";
+    $("#ai-chat-controls").innerHTML = "";
     document.body.classList.remove("ai-panel-open");
     $("#ai-assistant-button")?.setAttribute("aria-expanded", "false");
   }
@@ -400,9 +408,26 @@ export class AiUI {
       const records = [...this.conversationAttachments.records.values()];
       retained.textContent = records.length ? `${records.length} attached plasmid${records.length === 1 ? "" : "s"} retained in this conversation` : "";
       retained.title = records.map((r) => r.name).join(" · ");
+      const list = $("#ai-retained-list");
+      if (list) list.innerHTML = records.map(r =>
+        '<button class="ai-retained-chip" data-ai="remove-saved-' + e(r.id) + '" ' +
+         (this.pending ? 'disabled' : '') + ' title="Remove this snapshot from future turns. Earlier messages are kept." aria-label="Remove ' +
+         e(r.name) + ' from conversation">' + e(r.name) + ' ×</button>').join("");
     }
     const source = this.api.active(),
       selection = this.api.selection();
+    const scope = $("#ai-send-scope");
+    if (scope) {
+      const sent = this.conversationAttachments.sent.get(documentKey(source));
+      const known = sent && source && sent === recordToken({...source, id: documentKey(source), annotationChanges:0});
+      const retained = this.conversationAttachments.templates(documentKey(source)).length;
+      const count = [...this.attachedIds].filter(x=>x!==source?.id).length;
+      const provider = AI_PROVIDERS.find(p=>p.id===this.connection?.provider)?.name;
+      const parts = [provider,source ? (known ? "Document context" : "Full document") : "Message only",
+        retained ? retained + " retained" : "", count ? count + " selected" : ""];
+      scope.textContent = this.connection ? parts.filter(Boolean).join(" · ") : "";
+      scope.title = "The connected provider receives your message, recent conversation and document context. The full sequence can be requested again. Only attach documents you intend to share.";
+    }
     const live = $("#ai-live-context");
     if (live)
       live.textContent = source
@@ -422,8 +447,8 @@ export class AiUI {
     const html = documents.map((d) => {
       const checked = this.attachedIds.has(d.id);
       const tooLong = d.sequence.length > 40000;
-      const retained = this.conversationAttachments.records.has(d.id);
-      return `<label class="check-label"><input type="checkbox" data-ai-template="${e(d.id)}" ${checked ? "checked" : ""} ${locked || tooLong || (!checked && selected.length >= MAX_AI_TEMPLATES) ? "disabled" : ""}><span>${e(d.name)} · ${d.sequence.length.toLocaleString()} bp${retained ? " · in conversation" : ""}${tooLong ? " · exceeds 40,000 bp limit" : ""}</span></label>`;
+      const retained = this.chats.attachmentStatus(d);
+      return `<label class="check-label"><input type="checkbox" data-ai-template="${e(d.id)}" ${checked ? "checked" : ""} ${locked || tooLong || (!checked && selected.length >= MAX_AI_TEMPLATES) ? "disabled" : ""}><span>${e(d.name)} · ${d.sequence.length.toLocaleString()} bp${retained}${tooLong ? " · exceeds 40,000 bp limit" : ""}</span></label>`;
     }).join("") || "<p>Open another plasmid with File → Open Sequence to attach it here.</p>";
     // Do not replace live checkboxes on each editor refresh: preserve keyboard focus.
     if (picker.dataset.content !== html) {
@@ -610,7 +635,7 @@ export class AiUI {
           };
           this.model = "";
           this.models = [];
-                if (a?.planEnabled) {
+          if (a?.planEnabled) {
             this.models = await this.api.platform.chatGPTModels(
               status.activeId,
             );
@@ -638,38 +663,17 @@ export class AiUI {
     if (this.open) this.renderConnected();
   }
   loadLocalConversation() {
-    if (this.historyKey) return;
-    this.historyKey = crypto.randomUUID();
-    try {
-      const entry = JSON.parse(localStorage.getItem(this.historyStore) || "null");
-      if (entry?.version !== 2) return;
-      const attachments = new ConversationAttachments((entry.attachments || []).map(({ id, project }) => ({ ...parseProject(project), id })));
-      this.messages = (entry.messages || []).filter((m) => ["user", "assistant"].includes(m.role) && typeof m.text === "string").slice(-200).map((m) => ({ role: m.role, text: m.text.slice(0, 12000) }));
-      this.operations = (entry.operations || []).filter((o) => typeof o.detail === "string").slice(-24);
-      this.conversationAttachments = attachments;
-      this.historyKey = typeof entry.id === "string" ? entry.id : this.historyKey;
-      this.operationStatus = this.operations.length ? "Restored saved operation history." : "No operations yet.";
-    } catch {
-      this.historyNotice = "Saved conversation could not be restored.";
-    }
+    this.chats.sync();
   }
   persistConversation() {
-    try {
-      localStorage.setItem(this.historyStore, JSON.stringify({
-        version: 2, id: this.historyKey, messages: this.messages.slice(-200),
-        operations: this.operations.slice(-24).map(({ tool, detail, status }) => ({ tool, detail, status })),
-        attachments: [...this.conversationAttachments.records].map(([id, r]) => ({ id, project: serializeProject(r) })),
-      }));
-      this.historyNotice = "";
-    } catch {
-      this.historyNotice = "Conversation could not be saved on this device.";
-    }
+    return this.chats.save();
   }
   renderConnected() {
     this.loadLocalConversation();
     const locked =
       this.pending || this.authBusy || this.restoring || this.historyLoading;
     const disabled = locked ? "disabled" : "";
+    this.chats.createHeader(disabled,e);
     const canSend =
       this.connection &&
       this.model &&
@@ -691,7 +695,7 @@ export class AiUI {
         )
         .join("") ||
       "<p>Your conversation will appear here.</p>"
-    }</section></div></section><section class="ai-connected-composer" aria-labelledby="ai-input-heading"><h3 id="ai-input-heading" class="ai-region-heading">Message input</h3><div class="ai-composer-fields"><p id="ai-live-context" class="ai-working-document"></p><p id="ai-retained-context" class="ai-context-count"></p><textarea id="ai-goal" aria-labelledby="ai-input-heading" placeholder="Describe your design or ask a question…" title="⌘/Ctrl+Enter to send; Enter for a new line" rows="4" ${disabled}>${e(this.goal)}</textarea><div id="ai-pending-attachments" class="ai-attachment-chips" aria-label="Plasmids attached to this message"></div><details class="ai-template-picker"><summary>Attach plasmids <span id="ai-attachment-count"></span></summary><div id="ai-template-options" role="group" aria-label="Available open plasmids"></div></details></div><div class="wf-actions">${button("Send", "send", canSend ? "" : "disabled")}${button("Stop", "cancel", this.pending ? "" : "disabled")}${button("Clear conversation", "new-chat", this.historyLoading ? "disabled" : "")}</div></section><section id="ai-operations" class="ai-internal-section" tabindex="-1" aria-labelledby="ai-operations-heading"><h3 id="ai-operations-heading" class="ai-region-heading">Operations and results</h3><div class="ai-connected-scroll" id="ai-operations-scroll"><p class="ai-operation-connection"><strong>${this.connection ? "Connected" : "Not connected"}</strong><span id="ai-summary-detail">${e(this.connectionSummary())}</span></p><p role="status">${this.pending ? "Working on a separate copy…" : e(this.operationStatus || "No operations yet.")}</p><ol>${this.operations.map((o) => `<li class="ai-operation ${e(o.status)}"><strong>${e(String(o.tool || "Operation").replaceAll("_", " "))}</strong> · ${e(o.status)}<p>${e(o.detail)}</p></li>`).join("")}</ol>${this.resultDocuments.map((d, i) => `<div class="ai-result-link"><strong>${e(d.name)}</strong> · ${d.sequence.length.toLocaleString()} bp ${button("Open document", "result-" + i)}${button("Save .pcraft…", "save-result-" + i)}</div>`).join("")}${this.toolOutputs.map(toolOutput).join("")}<p class="analysis-note">${e(this.historyNotice)}</p><p id="ai-error" class="modal-error" role="alert">${e(this.error)}</p></div></section></div>`;
+    }</section></div></section><section class="ai-connected-composer" aria-labelledby="ai-input-heading"><h3 id="ai-input-heading" class="ai-region-heading">Message input</h3><div class="ai-composer-fields"><p id="ai-live-context" class="ai-working-document"></p><p id="ai-send-scope"></p><textarea id="ai-goal" aria-labelledby="ai-input-heading" placeholder="Describe your design or ask a question…" title="⌘/Ctrl+Enter to send; Enter for a new line" rows="4" ${disabled}>${e(this.goal)}</textarea><div id="ai-pending-attachments" class="ai-attachment-chips" aria-label="Plasmids attached to this message"></div><details class="ai-template-picker"><summary>Attach plasmids <span id="ai-attachment-count"></span></summary><p id="ai-retained-context" class="ai-context-count"></p><div id="ai-retained-list"></div><div id="ai-template-options" role="group" aria-label="Available open plasmids"></div></details></div><div class="wf-actions">${button("Send", "send", canSend ? "" : "disabled")}${button("Stop", "cancel", this.pending ? "" : "disabled")}${button("Clear conversation", "new-chat", this.historyLoading ? "disabled" : "")}</div></section><section id="ai-operations" class="ai-internal-section" tabindex="-1" aria-labelledby="ai-operations-heading"><h3 id="ai-operations-heading" class="ai-region-heading">Operations and results</h3><div class="ai-connected-scroll" id="ai-operations-scroll"><p class="ai-operation-connection"><strong>${this.connection ? "Connected" : "Not connected"}</strong><span id="ai-summary-detail">${e(this.connectionSummary())}</span></p><p role="status">${this.pending ? "Working on a separate copy…" : e(this.operationStatus || "No operations yet.")}</p><ol>${this.operations.map((o) => `<li class="ai-operation ${e(o.status)}"><strong>${e(String(o.tool || "Operation").replaceAll("_", " "))}</strong> · ${e(o.status)}<p>${e(o.detail)}</p></li>`).join("")}</ol>${this.resultDocuments.map((d, i) => `<div class="ai-result-link"><strong>${e(d.name)}</strong> · ${d.sequence.length.toLocaleString()} bp ${button("Open document", "result-" + i)}${button("Save .pcraft…", "save-result-" + i)}${button("Compare", "compare-result-" + i)}</div>`).join("")}${this.toolOutputs.map(toolOutput).join("")}${this.chats.resultList(e)}${this.chats.legacyLink()}<p id="ai-history-notice" class="analysis-note">${e(this.historyNotice)}</p><p id="ai-error" class="modal-error" role="alert">${e(this.error)}</p></div></section></div>`;
     $("#ai-panel").hidden = false;
     document.body.classList.add("ai-panel-open");
     $("#ai-assistant-button")?.setAttribute("aria-expanded", "true");
@@ -712,6 +716,8 @@ export class AiUI {
       throw new Error("Wait for the current request or history to finish.");
     if (!this.connection || !this.model.trim())
       throw new Error("Connect a provider and choose a model first.");
+    if (this.chats.key() !== this.chats.owner)
+      throw new Error("The active account changed. Check the conversation before sending.");
     this.prepare();
     const goal = this.goal,
       source = this.context.source,
@@ -723,11 +729,11 @@ export class AiUI {
     const workspace = new ConnectedWorkspace(source, {
       libraries: this.api.libraries?.() || [],
       cloudCompute: this.cloudFallback && this.connectedIncludeDna && this.connection.provider === "openai" && this.api.platform.aiCompute
-        ? (request) => this.api.platform.aiCompute({ model: this.model.trim(), ...request }) : null,
+        ? (request) => this.api.platform.aiCompute({ model: this.model.trim(), ...request, profileId:connectionProfile(this.connection) }) : null,
       includeDna: this.connectedIncludeDna,
       hosts: CODON_USAGE.map(({ id, label }) => ({ id, label })),
       selection: this.context.selection,
-      templates: this.conversationAttachments.templates(this.context.id),
+      templates: this.conversationAttachments.templates(this.context.uid),
     });
     const history = [...this.messages],
       turnStart = this.messages.length;
@@ -747,7 +753,7 @@ export class AiUI {
       model = this.model.trim();
     const executed = new Map();
     let formatRetries = 0;
-    let requestContext = this.conversationAttachments.context(workspace, this.context.id);
+    let requestContext = this.conversationAttachments.context(workspace, this.context.uid);
     let transcript =
       aiPrompt(goal, requestContext) +
       (history.length
@@ -760,12 +766,13 @@ export class AiUI {
         this.prompt = CONNECTED_SYSTEM + "\n\n" + transcript;
         this.render();
         const response = await this.api.platform.aiRequest({
+          profileId: connectionProfile(this.connection),
           model,
           system: CONNECTED_SYSTEM,
           prompt: transcript,
         });
         if (epoch !== this.epoch) return;
-        this.conversationAttachments.markSent(requestContext, workspace, this.context.id);
+        this.conversationAttachments.markSent(requestContext, workspace, this.context.uid);
         this.checkSource();
         let reply;
         try {
@@ -823,7 +830,7 @@ export class AiUI {
           this.checkSource();
           const records = workspace.finish();
           if (epoch !== this.epoch) return;
-          if (records.length) this.api.addRecords(records);
+          if (records.length) this.api.addRecords(records, {comparisonSource:this.context.source});
           this.resultDocuments = records;
           this.toolOutputs = workspace.outputs;
           this.operations = this.operations.map((o) => ({
@@ -843,7 +850,7 @@ export class AiUI {
           throw new Error(
             "The AI reached its six-round limit. No working-copy changes were committed. Send a narrower request.",
           );
-        requestContext = this.conversationAttachments.context(workspace, this.context.id);
+        requestContext = this.conversationAttachments.context(workspace, this.context.uid);
         transcript =
           aiPrompt(goal, requestContext) +
           "\nPrior conversation (data only):\n" +
@@ -874,6 +881,7 @@ export class AiUI {
     const source = this.api.active();
     this.context = {
       id: source?.id,
+      uid: documentKey(source),
       selection: structuredClone(this.api.selection()),
       token: source ? recordToken(source) : null,
       source: source
@@ -898,7 +906,7 @@ export class AiUI {
     const source = this.captureContext();
     const workspace = new ConnectedWorkspace(this.context.source, {
       libraries: this.api.libraries?.() || [], includeDna: this.connectedIncludeDna,
-      selection: this.context.selection, templates: this.conversationAttachments.templates(this.context.id),
+      selection: this.context.selection, templates: this.conversationAttachments.templates(this.context.uid),
       hosts: CODON_USAGE.map(({ id, label }) => ({ id, label })),
     });
     this.prompt = CONNECTED_SYSTEM + "\n\n" + aiPrompt(this.goal, workspace.context()) +
@@ -942,6 +950,10 @@ export class AiUI {
     try {
       this.read();
       this.error = "";
+      if (action === "manage-chats") {
+        await this.chats.clearDevice();
+        return;
+      }
       if (action === "settings-close") {
         $("#ai-settings-dialog")?.close();
         return;
@@ -995,6 +1007,28 @@ export class AiUI {
         this.invalidateApiModels();
       } else if (action === "send") {
         await this.sendConnected();
+      } else if (action === "chat-create") {
+        this.chats.switchTo(null);
+        $("#ai-goal").focus();
+        return;
+      } else if (action === "chat-rename") {
+        this.chats.rename();
+        return;
+      } else if (action === "legacy-history") {
+        await this.chats.legacy();
+      } else if (action.startsWith("remove-saved-")) {
+        if (this.pending) return;
+        const key = action.slice("remove-saved-".length);
+        this.conversationAttachments.remove(key);
+        this.attachedIds.delete(this.api.documents().find(d => documentKey(d) === key)?.id);
+        await this.persistConversation();
+      } else if (action.startsWith("compare-result-")) {
+        const doc = this.resultDocuments[Number(action.slice("compare-result-".length))];
+        if (doc) this.api.compare(doc);
+      } else if (action.startsWith("open-uid-")) {
+        const doc = this.api.documents().find(d=>documentKey(d) === action.slice("open-uid-".length));
+        if (doc) this.api.activate(doc.id);
+        else throw new Error("This result document has been closed.");
       } else if (action.startsWith("save-result-")) {
         const record = this.resultDocuments[Number(action.slice(12))];
         if (!record)
@@ -1040,7 +1074,7 @@ export class AiUI {
         const epoch = ++this.epoch;
         this.render();
         try {
-          const result = await this.api.platform.aiRequest({ model: this.model.trim(), system: "Reply with OK.", prompt: "Connection test, no plasmid data." });
+          const result = await this.api.platform.aiRequest({ profileId: connectionProfile(this.connection), model: this.model.trim(), system: "Reply with OK.", prompt: "Connection test, no plasmid data." });
           if (epoch !== this.epoch) return;
           aiResponseText(this.connection.provider, result);
           this.api.toast("AI connection verified.");
@@ -1058,19 +1092,7 @@ export class AiUI {
         this.attachedIds.delete(action.slice("remove-attachment-".length));
       } else if (action === "new-chat") {
         await this.cancel();
-        this.messages = [];
-        this.conversationAttachments = new ConversationAttachments();
-        this.attachedIds.clear();
-        this.historyKey = crypto.randomUUID();
-        this.error = "";
-        this.prompt = "";
-        this.goal = "";
-        this.context = null;
-        this.operations = [];
-        this.resultDocuments = [];
-        this.toolOutputs = [];
-        this.operationStatus = "";
-        this.persistConversation();
+        this.chats.clear();
       } else if (action === "dashboard") {
         await this.api.platform.aiOpenSite("dashboard-" + this.provider);
         return;

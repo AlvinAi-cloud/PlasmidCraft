@@ -2,12 +2,17 @@
 set -eu
 unsetopt bgnice
 PLASMIDCRAFT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
-for PLASMIDCRAFT_TARGET in "local-preview-051" "local-preview-feedback-20261208" "local-preview-05" "release" "debug"; do
+for PLASMIDCRAFT_TARGET in "local-preview-06-tight" "local-preview-06" "release" "debug"; do
   PLASMIDCRAFT_APP="$PLASMIDCRAFT_DIR/src-tauri/target/$PLASMIDCRAFT_TARGET/bundle/macos/PlasmidCraft.app"
   PLASMIDCRAFT_EXECUTABLE="$PLASMIDCRAFT_APP/Contents/MacOS/plasmidcraft-desktop"
   if [ -x "$PLASMIDCRAFT_EXECUTABLE" ]; then
-    # Run this exact local preview rather than relying on Launch Services to
-    # select/register a bundle among the versioned builds in this checkout.
+    # The isolated preview has its own bundle identifier and no file associations.
+    # Launch Services keeps it alive after the launcher exits and reuses its window.
+    if [[ "$PLASMIDCRAFT_TARGET" == local-preview-06* ]]; then
+      exec /usr/bin/open "$PLASMIDCRAFT_APP"
+    fi
+    # Other builds can share a bundle identifier with the installed app.
+    # Run the executable directly to select the bundle from this checkout.
     # Detach from Terminal so closing its launcher window does not kill the app.
     PLASMIDCRAFT_LOG_DIR="$PLASMIDCRAFT_DIR/.tooling"
     mkdir -p "$PLASMIDCRAFT_LOG_DIR"

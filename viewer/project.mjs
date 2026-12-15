@@ -150,6 +150,9 @@ function cleanRecord(raw, { history = true } = {}) {
       : [],
     originFormat: text(raw.originFormat || raw.sourceFormat, "PlasmidCraft"),
   };
+  if (history && typeof raw.documentUid === "string" &&
+      /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(raw.documentUid))
+    result.documentUid = raw.documentUid;
   if (history && raw.viewSettings !== undefined) {
     if (
       !raw.viewSettings ||
@@ -157,10 +160,22 @@ function cleanRecord(raw, { history = true } = {}) {
       Array.isArray(raw.viewSettings)
     )
       fail("display preferences must be an object.");
-    const layout = raw.viewSettings.mapLayout;
+    const {mapLayout: layout, mapStyle, tightHidden} = raw.viewSettings;
     if (layout !== undefined && !["circular", "linear"].includes(layout))
       fail("unknown map display layout.");
-    if (layout !== undefined) result.viewSettings = { mapLayout: layout };
+    if (mapStyle !== undefined && !["standard", "tight"].includes(mapStyle))
+      fail("unknown map display style.");
+    if (tightHidden !== undefined && (!Array.isArray(tightHidden) ||
+        tightHidden.some(id => typeof id !== "string")))
+      fail("hidden map features must be a list of identifiers.");
+    const settings = {};
+    if (layout !== undefined) settings.mapLayout = layout;
+    if (mapStyle === "tight") settings.mapStyle = mapStyle;
+    if (tightHidden?.length) {
+      const hidden = [...new Set(tightHidden.filter(id => featureIds.has(id)))].sort();
+      if (hidden.length) settings.tightHidden = hidden;
+    }
+    if (Object.keys(settings).length) result.viewSettings = settings;
   }
   if (Array.isArray(raw.comments))
     result.comments = raw.comments.map((v) => text(v));
@@ -211,17 +226,25 @@ function cleanRecord(raw, { history = true } = {}) {
   return result;
 }
 
-export function serializeProject(record) {
+// Freeze the file contents before a native Save As dialog opens. Only the
+// identity of a newly forked file depends on the user's chosen destination.
+export function projectSnapshot(record) {
   const document = {
     format: FORMAT,
     version: VERSION,
     savedAt: new Date().toISOString(),
     record: cleanRecord(record),
   };
-  const json = JSON.stringify(document, null, 2) + "\n";
-  if (new TextEncoder().encode(json).byteLength > MAX_FILE_BYTES)
-    throw new Error("This PlasmidCraft document exceeds the 50 MB file limit.");
-  return json;
+  return (newId = undefined) => {
+    const data = newId ? {...document,record:{...document.record,documentUid:newId}} : document;
+    const json = JSON.stringify(data, null, 2) + "\n";
+    if (new TextEncoder().encode(json).byteLength > MAX_FILE_BYTES)
+      throw new Error("This PlasmidCraft document exceeds the 50 MB file limit.");
+    return json;
+  };
+}
+export function serializeProject(record) {
+  return projectSnapshot(record)();
 }
 
 export function parseProject(json, filename = "document.pcraft") {

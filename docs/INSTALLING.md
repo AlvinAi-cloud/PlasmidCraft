@@ -1,21 +1,23 @@
-# Install PlasmidCraft 0.5.1
+# Installing PlasmidCraft
 
-Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Contact: [huiwang.ai@virginia.edu](mailto:huiwang.ai@virginia.edu).
+Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Contact [huiwang.ai@virginia.edu](mailto:huiwang.ai@virginia.edu).
 
-Installers are supplied with the public 0.5.1 release. Save your documents and export library backups before updating.
+Visit [PlasmidCraft 0.6.0](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.6.0) and choose the file for your system. Save your work and export library backups before changing versions.
 
-| Computer | File |
+| Computer | Package suffix |
 | --- | --- |
-| Apple Silicon Mac (M1 or newer) | `PlasmidCraft-0.5.1-macOS-arm64.dmg` |
-| Intel Mac | `PlasmidCraft-0.5.1-macOS-x64.dmg` |
-| Windows 10/11 x64 | `PlasmidCraft-0.5.1-Windows-x64-setup.exe` |
-| Debian/Ubuntu x86_64 | `PlasmidCraft-0.5.1-Linux-amd64.deb` |
+| Apple Silicon Mac | `macOS-arm64.dmg` |
+| Intel Mac | `macOS-x64.dmg` |
+| Windows 10/11 x64 | `Windows-x64-setup.exe` |
+| Debian/Ubuntu x86_64 | `Linux-amd64.deb` |
 
-**Mac:** open the matching DMG and drag **PlasmidCraft.app** to Applications. The configured minimum is macOS 12.3. These bundles are ad-hoc signed and not notarized; app-specific verification prompts may appear. For a copy you have verified, use the app-specific Open Anyway control under System Settings → Privacy & Security. Keep general system protections enabled.
+- On **macOS**, open the matching disk image and drag PlasmidCraft to Applications. The configured minimum is macOS 12.3. For a local preview, open the built app directly without replacing an installed version.
+- On **Windows**, run the per-user installer. The WebView2 runtime may require a download.
+- On **Debian or Ubuntu**, open the .deb in the package installer. It requires compatible WebKitGTK 4.1 libraries.
 
-**Windows:** run the per-user installer. Microsoft Edge WebView2 Runtime is required and its initial installation may need Internet. The installer is unsigned; follow your organization's unsigned-app policy.
+Check the provenance and checksum of downloaded files. Local Mac builds can have an ad hoc signature without Developer ID or notarization. Windows packages may be unsigned. See [Release checks](RELEASE.md) for signing details.
 
-**Linux (Debian/Ubuntu, amd64):** install with `sudo apt install ./PlasmidCraft-0.5.1-Linux-amd64.deb`. APT resolves available runtime dependencies; Internet access may be needed. Launch PlasmidCraft from the applications menu. This package is intended for Debian-family distributions with compatible WebKitGTK 4.1 libraries.
+**Help → Check for Updates…** checks published releases when requested. **View → Display and Recovery…** defaults to stable releases. Choose **Stable and preview releases** to include prereleases. Review the available download and run the installer separately.
 
 ## File icons and default application
 
@@ -26,5 +28,3 @@ Installed packages register `.pcraft`, `.pcprotein`, `.gb`, `.gbk`, `.genbank`, 
 - **Linux:** right-click a file → Properties → Open With and select PlasmidCraft as default. The Debian package installs MIME definitions and document icons and refreshes the system databases. Linux file icons follow MIME types and the desktop icon theme, independently of the default app, so their appearance can vary.
 
 These registrations are installed with the app; launching a development build alone does not install file associations. Reinstall an updated package to receive metadata changes.
-
-Users upgrading from 0.41 or 0.42 should download and install 0.5.1 manually once. Those earlier update checkers compare the version numbers differently; 0.5.1 corrects ordering for the published 0.x release series.

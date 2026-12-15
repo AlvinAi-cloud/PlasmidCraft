@@ -1,11 +1,30 @@
 // Modeless tool windows leave the underlying sequence workspace interactive.
 const installed = new WeakMap();
+const windows = new Map();
+function remember(dialog) {
+  const config = installed.get(dialog);
+  if (!config?.title || !dialog.open) return;
+  const rect = dialog.getBoundingClientRect();
+  windows.set(config.title,{
+    left:rect.left, top:rect.top,
+    width:config.original && rect.width, height:config.original && rect.height, original:config.original,
+  });
+}
+window.addEventListener("reset-workspace-layout",()=>{
+  windows.clear();
+  for (const dialog of document.querySelectorAll("dialog.floating-dialog[open]")) {
+    resetSize(dialog);
+    const box = dialog.getBoundingClientRect();
+    dialog.style.left = Math.max(8, (innerWidth-box.width)/2) + "px";
+    dialog.style.top = Math.max(8, (innerHeight-box.height)/2) + "px";
+  }
+});
 function sizeDialog(dialog, width, height) {
   const controller = installed.get(dialog);
   const rect = dialog.getBoundingClientRect();
   controller.original ||= { width: rect.width, height: rect.height };
-  width = Math.max(280, Math.min(width, innerWidth - rect.left - 8));
-  height = Math.max(200, Math.min(height, innerHeight - rect.top - 8));
+  width = Math.min(innerWidth-16,Math.max(280, Math.min(width, innerWidth - Math.max(8,rect.left) - 8)));
+  height = Math.min(innerHeight-16,Math.max(200, Math.min(height, innerHeight - Math.max(8,rect.top) - 8)));
   const scale = Math.max(0.8, Math.min(1, width / controller.original.width, height / controller.original.height));
   dialog.classList.add('user-sized-dialog');
   dialog.style.width = `${width}px`;
@@ -94,6 +113,7 @@ export function showFloatingDialog(dialog) {
       if (drag) move(event.clientX - drag.x, event.clientY - drag.y);
     });
     const stop = () => {
+      if (drag || resize) remember(dialog);
       drag = null;
       resize = null;
       dialog.classList.remove("dialog-dragging");
@@ -102,13 +122,14 @@ export function showFloatingDialog(dialog) {
     dialog.addEventListener("lostpointercapture", stop);
     dialog.addEventListener("pointercancel", stop);
     dialog.addEventListener('dblclick', event => {
-      if (event.target.closest('.dialog-resize-handle') || (resizeClickAt && performance.now()-resizeClickAt<500)) resetSize(dialog);
+      if (event.target.closest('.dialog-resize-handle') || (resizeClickAt && performance.now()-resizeClickAt<500)) { resetSize(dialog); remember(dialog); }
     });
     dialog.addEventListener("keydown", (event) => {
       if (event.target.closest('.dialog-resize-handle') && event.key.startsWith('Arrow')) {
         event.preventDefault(); event.stopPropagation();
         const rect = dialog.getBoundingClientRect(), step = event.shiftKey ? 40 : 10;
         sizeDialog(dialog, rect.width + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0), rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0));
+        remember(dialog);
         return;
       }
       if (event.key === "Escape") {
@@ -136,6 +157,7 @@ export function showFloatingDialog(dialog) {
                 ? step
                 : 0),
         );
+        remember(dialog);
       }
     });
     window.addEventListener("resize", () => {
@@ -154,12 +176,17 @@ export function showFloatingDialog(dialog) {
   const wasOpen = dialog.open;
   if (!dialog.open) dialog.show();
   const controller = installed.get(dialog);
-  const title = dialog.querySelector("h2")?.textContent || "";
-  if (controller.title && controller.title !== title) resetSize(dialog);
+  const title = dialog.id + ":" + (dialog.querySelector("h2")?.textContent || "");
   if (!wasOpen || controller.title !== title) {
+    resetSize(dialog);
     const rect = dialog.getBoundingClientRect();
-    dialog.style.left = `${Math.max(8, (innerWidth - rect.width) / 2)}px`;
-    dialog.style.top = `${Math.max(8, (innerHeight - rect.height) / 2)}px`;
+    const saved = windows.get(title);
+    dialog.style.left = Math.max(8, saved ? Math.min(saved.left,innerWidth - 288) : (innerWidth-rect.width)/2) + "px";
+    dialog.style.top = Math.max(8, saved ? Math.min(saved.top,innerHeight - 208) : (innerHeight-rect.height)/2) + "px";
+    if (saved?.original) {
+      controller.original = saved.original;
+      sizeDialog(dialog, saved.width, saved.height);
+    }
   }
   controller.title = title;
   dialog.scrollTop = 0;

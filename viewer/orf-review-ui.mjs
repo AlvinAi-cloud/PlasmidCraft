@@ -1,3 +1,4 @@
+import { uuid as makeUuid } from "./identity.mjs";
 import { displayLocation } from "./core.mjs";
 import { orfFeature, matchingOrfCds } from "./protein.mjs";
 import {
@@ -173,7 +174,7 @@ export class OrfReviewUI {
           return;
         }
         features.push(
-          orfFeature(orf, { id: `predicted-cds-${crypto.randomUUID()}`, name }),
+          orfFeature(orf, { id: `predicted-cds-${makeUuid()}`, name }),
         );
       }
       if (!features.length) {

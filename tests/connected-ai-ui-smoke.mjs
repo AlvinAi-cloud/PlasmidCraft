@@ -1,8 +1,9 @@
+import { syntheticTestRecord } from "./fixtures/synthetic-plasmid.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { serializeProject } from "../viewer/project.mjs";
 import { optimizeProtein } from "../viewer/codon-optimization.mjs";
-import { fixturePage, chromium } from "./ui-browser.mjs";
+import { fixturePage, chromium, testOutput } from "./ui-browser.mjs";
 const browser = await chromium.launch({
   headless: true,
   ...(process.env.PLASMIDCRAFT_CHROME
@@ -28,6 +29,7 @@ await page.addInitScript(() => {
             endpoint: "https://api.openai.com/v1",
             model: "synthetic-model",
             remembered: true,
+            profileId:sessionStorage.getItem("mockProfile") || "synthetic-account-1",
           };
         if (cmd === "chatgpt_status") return { accounts: [] };
         if (cmd === "ai_request") {
@@ -106,6 +108,10 @@ async function idle() {
   );
 }
 try {
+  // The desktop mock may have checkpointed unsaved result tabs before reloading.
+  await page.addLocatorHandler(page.getByRole("heading",{name:"Recover workspace?",exact:true}),async()=>{
+    await page.locator('[data-decision="cancel"]').click();
+  });
   await page.goto(process.env.PLASMIDCRAFT_URL || "http://127.0.0.1:8765");
   await page.locator("#ai-assistant-button").click();
   await page.waitForSelector('[data-ai="send"]:not([disabled])');
@@ -154,6 +160,10 @@ try {
   );
   assert.equal(await page.locator(".ai-operation.completed").count(), 4);
   assert.equal(await page.locator(".ai-result-link").count(), 1);
+  await page.locator('[data-ai="compare-result-0"]').click();
+  assert.equal(await page.locator("#compare-baseline").inputValue(),"source");
+  assert.match(await page.locator(".change-stats").textContent(), /1 added/);
+  await page.locator('#view-tabs [data-view="map"]').click();
   assert.equal(await page.locator(".ai-message").count(), 4);
   assert.match(
     await page.locator(".ai-message").first().textContent(),
@@ -555,12 +565,55 @@ try {
   assert.equal(followContext.templates.length, 3);
   assert.ok(followContext.templates.every((d) => d.sequence === undefined));
   assert.match(followUps[1].prompt, /ACGTACGT/);
-  const oldConversation = JSON.parse(await page.evaluate(() => localStorage.getItem("plasmidcraft.ai.conversation.v2"))).id;
+  const oldConversation = await page.locator("#ai-chat-picker").inputValue();
+  await page.locator('[data-ai="chat-rename"]').click();
+  await page.locator('#ai-chat-name').fill("Lab discussion");
+  await page.locator('#ai-chat-name').press("Enter");
+  assert.equal(await page.locator("#ai-chat-picker option:checked").textContent(),"Lab discussion");
+  await page.locator('[data-ai="chat-create"]').click();
+  assert.equal(await page.locator(".ai-message").count(),0);
+  assert.equal(await page.locator("#ai-retained-list button").count(),0);
+  const chatCount = await page.locator("#ai-chat-picker option").count();
+  await page.locator('[data-ai="chat-create"]').click();
+  assert.equal(await page.locator("#ai-chat-picker option").count(),chatCount);
+  await page.locator("#ai-chat-picker").selectOption(oldConversation);
+  assert.equal(await page.locator("#ai-retained-list button").count(),3);
+  await page.locator(".ai-template-picker summary").evaluate(el=> { el.parentElement.open=true; });
+  await page.locator("#ai-retained-list button").first().click();
+  await page.waitForFunction(()=>document.querySelectorAll("#ai-retained-list button").length===2);
+  await page.evaluate(()=>sessionStorage.setItem("mockProfile","independent-B"));
+  await page.reload();
+  await page.locator("#ai-assistant-button").click();
+  await page.waitForSelector('[data-ai="send"]:not([disabled])');
+  assert.equal(await page.locator(".ai-message").count(),0);
+  assert.equal(await page.locator("#ai-retained-list button").count(),0);
+  await send("Second account only");
+  await idle();
+  const second = await page.evaluate(()=>window.mock.requests.at(-1));
+  assert.equal(second.profileId,"independent-B");
+  assert.doesNotMatch(second.prompt,/Donor alpha|Inspect all three attached donors/);
+  await page.evaluate(()=>sessionStorage.removeItem("mockProfile"));
+  await page.reload();
+  await page.locator("#ai-assistant-button").click();
+  await page.waitForSelector('[data-ai="send"]:not([disabled])');
+  assert.equal(await page.locator("#ai-chat-picker").inputValue(),oldConversation);
+  assert.equal(await page.locator("#ai-retained-list button").count(),2);
+  assert.doesNotMatch(await page.locator("#ai-history-section").textContent(),/Second account only/);
+  await page.locator("#file-input").setInputFiles(["A","B","C","D"].map(n=>({
+    name:n+".pcraft",mimeType:"application/json",buffer:Buffer.from(serializeProject({...syntheticTestRecord(),name:"New "+n}))
+  })));
+  await page.waitForFunction(()=>document.querySelector("#document-name").textContent==="New A");
+  await page.locator(".ai-template-picker summary").click();
+  assert.doesNotMatch(await page.locator("#ai-template-options").textContent(),/retained|changed since/);
+  await page.locator(".ai-template-picker summary").click();
+  await page.setViewportSize({width:1440,height:1000});
+  await page.screenshot({path:testOutput("assistant-conversations.png")});
+  checks+=5;
   await page.locator('[data-ai="new-chat"]').click();
   assert.equal(await page.locator(".ai-message").count(), 0);
-  const resetStore = JSON.parse(await page.evaluate(() => localStorage.getItem("plasmidcraft.ai.conversation.v2")));
-  assert.notEqual(resetStore.id, oldConversation);
-  assert.equal(resetStore.attachments.length, 0);
+  assert.notEqual(await page.locator("#ai-chat-picker").inputValue(), oldConversation);
+  assert.equal(await page.locator("#ai-retained-list button").count(), 0);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("plasmidcraft.ai.conversation.v2")),null);
   await queue([reply("New conversation")]);
   await page.locator('#ai-goal').fill('Start fresh');
   await page.locator('#ai-goal').press('Control+Enter');
@@ -577,6 +630,23 @@ try {
   assert.equal(await page.locator('.ai-message').count(), 0);
   assert.equal(await page.getByText('Must not appear after clearing', { exact: true }).count(), 0);
   checks++;
+  await page.evaluate(()=>window.menu("ai-settings"));
+  const remove = page.locator('[data-ai="manage-chats"]');
+  await remove.click();
+  await page.locator('[data-decision="cancel"]').click();
+  assert.ok(await page.locator("#ai-chat-picker option").count()>=2);
+  const originalName=await page.locator("#document-name").textContent();
+  await remove.click();
+  await page.locator('[data-decision="delete"]').click();
+  await page.waitForFunction(()=>document.querySelectorAll("#ai-chat-picker option").length===1);
+  assert.equal(await page.locator("#document-name").textContent(),originalName);
+  await page.evaluate(()=>sessionStorage.setItem("mockProfile","independent-B"));
+  await page.reload();
+  await page.locator("#ai-assistant-button").click();
+  await page.waitForSelector('[data-ai="send"]:not([disabled])');
+  assert.equal(await page.locator(".ai-message").count(),0);
+  assert.equal(await page.locator("#ai-chat-picker option").count(),1);
+  checks+=3;
   if (process.env.PLASMIDCRAFT_SCREENSHOTS) await page.screenshot({ path: process.env.PLASMIDCRAFT_SCREENSHOTS + "/connected-ai-042-attachments.png" });
   assert.deepEqual(errors, []);
   console.log(

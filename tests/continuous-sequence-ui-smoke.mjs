@@ -1,6 +1,7 @@
+import { syntheticTestRecord } from "./fixtures/synthetic-plasmid.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import { fixturePage, chromium, testOutput } from "./ui-browser.mjs";
+import { fixturePage, chromium, testOutput, readDisplayedSequence } from "./ui-browser.mjs";
 import { serializeProject, parseProject } from "../viewer/project.mjs";
 const browser = await chromium.launch({
   headless: true,
@@ -43,7 +44,9 @@ try {
       .count(),
     0,
   );
-  assert.equal(await page.locator("[data-position]").count(), 4826);
+  const displayed = await readDisplayedSequence(page);
+  assert.equal(displayed.sequence, syntheticTestRecord().sequence);
+  assert.ok(displayed.peak < 4826);
   assert.equal(
     await editor.evaluate((el) => el.scrollHeight > el.clientHeight),
     true,
@@ -53,7 +56,9 @@ try {
     el.scrollTop = el.scrollHeight;
   });
   await visible(4825);
-  assert.equal(await page.locator('[data-position="0"]').count(), 1);
+  assert.equal(await page.locator('[data-position="0"]').count(), 0);
+  await editor.evaluate(el=>{el.scrollTop=0;});
+  await visible(0);
   checks++;
   await go(600, 605);
   await visible(599);

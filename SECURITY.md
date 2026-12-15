@@ -1,5 +1,5 @@
 # Reporting security issues
 
-Do not include credentials, private sequences or exploit payloads containing user data in public issues. Once this project is hosted on GitHub, use its private vulnerability reporting feature if enabled; otherwise contact the repository owner privately. No public security contact is configured in this source snapshot.
+Please report security concerns privately to [Huiwang Ai](mailto:huiwang.ai@virginia.edu) or use private vulnerability reporting on the repository if available. Include your operating system, app version and minimal reproduction steps. Keep personal data, credentials and private sequences out of reports and public issues.
 
-Supported test release: 0.34. Review dependencies and rebuild before future public releases. Native/network integration tests use synthetic credentials and local servers; passing tests do not constitute a security audit. Test-only PEM keys under src-tauri/tests/fixtures are intentionally public and must never be used as real keys.
+This development preview targets PlasmidCraft 0.6.0. Native and network integration tests use synthetic credentials and local servers. The test-only PEM keys under `src-tauri/tests/fixtures` are public. Never use them as real credentials. Review [Privacy](PRIVACY.md) for storage and connection behavior.

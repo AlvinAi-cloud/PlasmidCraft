@@ -12,6 +12,16 @@ use tauri::{
     App, Emitter, Manager, RunEvent,
 };
 
+#[tauri::command]
+fn set_interface_scale(window: tauri::WebviewWindow, percent: u16) -> Result<(), String> {
+    if !matches!(percent, 85 | 90 | 100 | 110 | 115 | 125 | 135 | 150) {
+        return Err("Choose an available interface size.".into());
+    }
+    window
+        .set_zoom(f64::from(percent) / 100.0)
+        .map_err(|_| "Could not resize this window.".into())
+}
+
 fn application_menu(app: &App) -> tauri::Result<Menu<tauri::Wry>> {
     let about = PredefinedMenuItem::about(
         app,
@@ -50,6 +60,8 @@ fn application_menu(app: &App) -> tauri::Result<Menu<tauri::Wry>> {
             true,
             Some("CmdOrCtrl+O"),
         )?)
+        .text("open-copy", "Open as Copy…")
+        .text("recover", "Recover Workspace…")
         .text("paste", "New from Pasted DNA…")
         .text("paste-protein", "New from Pasted Protein…")
         .text("extract-dna", "New DNA from Selection…")
@@ -72,6 +84,7 @@ fn application_menu(app: &App) -> tauri::Result<Menu<tauri::Wry>> {
         .text("export-genbank", "Export GenBank…")
         .text("export-snapgene", "Export SnapGene format…")
         .text("export-fasta", "Export FASTA…")
+        .text("export-figure", "Export Figure…")
         .text("export-svg", "Export Map SVG…")
         .separator()
         .item(&MenuItem::with_id(
@@ -117,6 +130,13 @@ fn application_menu(app: &App) -> tauri::Result<Menu<tauri::Wry>> {
         )?)
         .build()?;
     let view = SubmenuBuilder::new(app, "View")
+        .text("workspace-search", "Search Workspace and Commands…")
+        .text("navigate-back", "Go Back")
+        .text("navigate-forward", "Go Forward")
+        .text("focus-editor", "Focus Editor")
+        .text("view-changes", "What Changed?")
+        .text("view-history", "Edit History…")
+        .text("preferences", "Display and Recovery…")
         .text("view-map", "Map")
         .text("view-sequence", "Sequence")
         .text("view-features", "Feature List")
@@ -178,6 +198,9 @@ fn application_menu(app: &App) -> tauri::Result<Menu<tauri::Wry>> {
         .text("help-guide-protein", "Protein Analysis and BLAST")
         .text("help-guide-features", "Feature Libraries and File Formats")
         .text("help-guide-ai", "AI Connections and Operations")
+        .text("help-guide-privacy", "Privacy and Local Data")
+        .text("help-guide-validation", "Verification and Limitations")
+        .text("example", "Open pET-21b(+) Example")
         .separator()
         .text("workflow-examples", "Load Workflow Examples");
     #[cfg(not(target_os = "macos"))]
@@ -203,7 +226,10 @@ pub fn run() {
         .manage(ai::AiState::default())
         .manage(blast::BlastState::default())
         .invoke_handler(tauri::generate_handler![
+            set_interface_scale,
+            files::document_fingerprint,
             files::save_file_atomic,
+            files::resolved_project_path,
             updates::check_for_update,
             updates::open_update_download,
             open_documents::take_open_documents,

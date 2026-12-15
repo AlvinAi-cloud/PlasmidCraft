@@ -353,7 +353,7 @@ export function renderSequenceProteins(
           }
           return pieces.map(
             (p) =>
-              `<span class="sequence-codon-block ${r.codon.some(isSelected) ? "linked-selected" : ""} ${r.aminoAcid === "*" ? "stop" : ""}" style="--start:${p.start - offset};--length:${p.end - p.start};--start-groups:${Math.floor((p.start - offset) / group)};--groups:${Math.floor((p.end - offset - 1) / group) - Math.floor((p.start - offset) / group)}" title="${e(t.name)} · residue ${r.residue}: ${aminoAcidLabel(r.aminoAcid, "three")} · codon bases ${r.codon.map((p) => p + 1).join(", ")}"></span>`,
+              `<span data-linked-bases="${r.codon.join(",")}" class="sequence-codon-block ${r.codon.some(isSelected) ? "linked-selected" : ""} ${r.aminoAcid === "*" ? "stop" : ""}" style="--start:${p.start - offset};--length:${p.end - p.start};--start-groups:${Math.floor((p.start - offset) / group)};--groups:${Math.floor((p.end - offset - 1) / group) - Math.floor((p.start - offset) / group)}" title="${e(t.name)} · residue ${r.residue}: ${aminoAcidLabel(r.aminoAcid, "three")} · codon bases ${r.codon.map((p) => p + 1).join(", ")}"></span>`,
           );
         })
         .join("");

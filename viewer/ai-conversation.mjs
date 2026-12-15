@@ -2,6 +2,14 @@ import { parseProject, serializeProject } from "./project.mjs";
 import { recordToken } from "./workflow-common.mjs";
 import { MAX_AI_TEMPLATES } from "./ai-tools.mjs";
 
+export const documentKey = record => record?.documentUid || record?.id;
+const revision = record => JSON.stringify([
+  record.name, record.topology, record.sequence,
+  record.features?.map(f=>[f.name,f.type,f.strand,f.segments,f.qualifiers || {}]),
+  record.primers?.map(p=>[p.name,p.sequence,p.sites]),
+]);
+export const matchingRevision = (a,b) => !!a && !!b && revision(a) === revision(b);
+
 // Retained attachments are immutable snapshots, independent of open editor tabs.
 export class ConversationAttachments {
   constructor(records = []) {
@@ -14,15 +22,22 @@ export class ConversationAttachments {
     for (const record of records) {
       if (!record?.id || record.trace || !record.sequence?.length || record.sequence.length > 40000)
         throw new Error("Attach DNA plasmids of 1–40,000 bases.");
-      const copy = parseProject(serializeProject(record));
-      copy.id = record.id;
-      next.set(record.id, copy);
+      const id = documentKey(record);
+      const copy = parseProject(serializeProject({
+        ...record, editHistory:undefined, alignments:undefined, comparisons:undefined,
+      }));
+      copy.id = id;
+      next.set(id, copy);
     }
     if (next.size > MAX_AI_TEMPLATES)
       throw new Error(`This conversation can retain ${MAX_AI_TEMPLATES} attached plasmids. Clear conversation to start with different plasmids.`);
     if (JSON.stringify([...next.values()]).length > 2000000)
       throw new Error("Attached plasmid data exceeds the conversation limit. Use fewer or smaller documents.");
     this.records = next;
+  }
+  remove(id) {
+    this.records.delete(id);
+    this.sent.delete(id);
   }
   templates(activeId) {
     return [...this.records.values()].filter((r) => r.id !== activeId);

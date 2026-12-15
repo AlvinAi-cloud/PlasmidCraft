@@ -57,9 +57,7 @@ fn release_order(mut version: [u32; 3]) -> [u32; 3] {
 }
 
 #[tauri::command]
-pub async fn check_for_update() -> Result<Option<Update>, String> {
-    let current =
-        release_order(version_numbers(env!("CARGO_PKG_VERSION")).expect("numeric version"));
+pub async fn check_for_update(include_prerelease: Option<bool>) -> Result<Option<Update>, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(12))
         .user_agent("PlasmidCraft update check")
@@ -76,9 +74,15 @@ pub async fn check_for_update() -> Result<Option<Update>, String> {
         .json()
         .await
         .map_err(|_| "GitHub returned an unreadable release list.")?;
-    Ok(releases
+    Ok(find_update(releases, include_prerelease.unwrap_or(false)))
+}
+
+fn find_update(releases: Vec<Release>, preview: bool) -> Option<Update> {
+    let current =
+        release_order(version_numbers(env!("CARGO_PKG_VERSION")).expect("numeric version"));
+    releases
         .into_iter()
-        .filter(|release| !release.draft)
+        .filter(|release| !release.draft && (preview || !release.prerelease))
         .filter_map(|release| {
             let version = release.tag_name.strip_prefix('v')?;
             let numbers = release_order(version_numbers(version)?);
@@ -96,12 +100,38 @@ pub async fn check_for_update() -> Result<Option<Update>, String> {
             )
         })
         .max_by_key(|(numbers, _)| *numbers)
-        .map(|(_, update)| update))
+        .map(|(_, update)| update)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn previews_require_opt_in_and_drafts_are_never_offered() {
+        if installer("3.0.0").is_none() {
+            return;
+        }
+        let releases = || {
+            [
+                ("3.0.0", false, false),
+                ("4.0.0", true, false),
+                ("5.0.0", false, true),
+            ]
+            .iter()
+            .map(|&(v, prerelease, draft)| Release {
+                tag_name: format!("v{v}"),
+                prerelease,
+                draft,
+                assets: vec![Asset {
+                    name: installer(v).unwrap(),
+                }],
+            })
+            .collect()
+        };
+        assert_eq!(find_update(releases(), false).unwrap().version, "3.0.0");
+        assert_eq!(find_update(releases(), true).unwrap().version, "4.0.0");
+    }
 
     #[test]
     fn published_zero_series_and_future_releases_keep_chronological_order() {

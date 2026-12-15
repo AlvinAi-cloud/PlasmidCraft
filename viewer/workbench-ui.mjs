@@ -1,3 +1,4 @@
+import { uuid as makeUuid } from "./identity.mjs";
 import { GOLDEN_GATE_ENZYMES } from "./enzyme-catalog.mjs";
 import {
   normalizeSequence,
@@ -36,7 +37,7 @@ const escape = (value) =>
         c
       ],
   );
-const uid = () => crypto.randomUUID();
+const uid = () => makeUuid();
 const button = (label, action, extra = "", primary = false) =>
   `<button class="button${primary ? " primary" : ""}" data-wf-action="${action}" ${extra}>${label}</button>`;
 const field = (label, id, value, { type = "text", extra = "" } = {}) =>
@@ -64,11 +65,11 @@ const publicRecord = (doc, trace = false) => ({
 });
 const STORAGE = "plasmidcraft.feature-libraries.v1";
 
-export function createWorkbench(api) {
-  return new Workbench(api);
+export function createWorkbench(api, shared) {
+  return new Workbench(api, shared);
 }
 class Workbench {
-  constructor(api) {
+  constructor(api, shared) {
     this.api = api;
     this.whole = new WholeAlignmentUI(api, (...args) => this.job(...args));
     this.alignmentMode = "reads";
@@ -87,34 +88,42 @@ class Workbench {
     this.librariesUnsaved = false;
     this.reportKeys = new WeakMap();
     this.reportSources = new WeakMap();
-    try {
-      const stored = localStorage.getItem(STORAGE),
-        raw = stored ? JSON.parse(stored) : null;
-      if (
-        raw &&
-        (raw.version !== 1 ||
-          !Array.isArray(raw.libraries) ||
-          raw.libraries.length > 20)
-      )
-        throw new Error("Unknown library workspace format.");
-      this.libraries = raw
-        ? raw.libraries.map((library) => ({
-            ...cleanLibrary(library),
-            id: typeof library.id === "string" ? library.id : uid(),
-          }))
-        : [];
-    } catch (error) {
-      this.libraries = [];
-      this.storageError = `Saved feature libraries could not be loaded: ${error.message} Import a .pclib backup. A subsequent library edit replaces the unreadable workspace store.`;
+    if (shared) {
+      for (const key of ["libraries", "libraryUndo", "storageError", "librariesUnsaved", "libraryId"]) {
+        Object.defineProperty(this, key, {
+          get: () => shared[key], set: (value) => { shared[key] = value; },
+        });
+      }
+    } else {
+      try {
+        const stored = localStorage.getItem(STORAGE),
+          raw = stored ? JSON.parse(stored) : null;
+        if (
+          raw &&
+          (raw.version !== 1 ||
+            !Array.isArray(raw.libraries) ||
+            raw.libraries.length > 20)
+        )
+          throw new Error("Unknown library workspace format.");
+        this.libraries = raw
+          ? raw.libraries.map((library) => ({
+              ...cleanLibrary(library),
+              id: typeof library.id === "string" ? library.id : uid(),
+            }))
+          : [];
+      } catch (error) {
+        this.libraries = [];
+        this.storageError = `Saved feature libraries could not be loaded: ${error.message} Import a .pclib backup. A subsequent library edit replaces the unreadable workspace store.`;
+      }
+      if (!this.libraries.length)
+        this.libraries = [
+          { id: uid(), name: "My feature library", features: [] },
+        ];
+      this.libraryId = COMMON_FEATURE_LIBRARY.id;
     }
-    if (!this.libraries.length)
-      this.libraries = [
-        { id: uid(), name: "My feature library", features: [] },
-      ];
-    this.libraryId = COMMON_FEATURE_LIBRARY.id;
     this.libraryFilter = "";
     this.libraryCategory = "";
-    try {
+    if (!shared) try {
       const saved = localStorage.getItem(STORAGE + ".active");
       if (
         saved &&
@@ -189,6 +198,8 @@ class Workbench {
       preview: null,
     };
     this.assemblyMode = "prepare";
+    this.closedSources = new Map();
+    this.savedDesign = "";
     this.digestChoicesCache = new Map();
     this.cloning = {
       method: "gibson",
@@ -238,7 +249,7 @@ class Workbench {
   }
   fail(error) {
     this.error = error.message || String(error);
-    const element = $("#wf-error");
+    const element = this.api.isCurrent?.(this) !== false && $("#wf-error");
     if (element) {
       element.textContent = this.error;
       element.scrollIntoView({ block: "nearest" });
@@ -304,7 +315,7 @@ class Workbench {
       worker.terminate();
       this.pending = null;
       const p = $("#wf-progress");
-      if (p) p.hidden = true;
+      if (p && this.api.isCurrent?.(this) !== false) p.hidden = true;
     }
   }
   checked(token) {
@@ -844,6 +855,7 @@ class Workbench {
         sources.map((d) => [d.id, `${d.name} (${d.sequence.length} bp)`]),
         s.sourceId,
       )}${select("Part preparation", "clone-preparation", [["pcr", "Amplify selected region by PCR"], ["ready", "Use existing linear fragment (including restriction digests)"], ...(s.method === "golden" ? [["module", "Digest complete Type IIS donor module"]] : [["restriction", "Digest source with restriction enzymes"]])], s.preparation)}${field("First base", "clone-start", s.start, { type: "number", extra: 'min="1"' })}${field("Last base (inclusive)", "clone-end", s.end, { type: "number", extra: 'min="1"' })}${field("Part label (optional)", "clone-label", s.label)}${s.preparation === "restriction" ? select("First digest enzyme", "clone-digest1", ENZYMES.filter((enzyme) => enzyme.digestible).map(({ name }) => [name, name]), s.digestEnzyme1) + select("Second digest enzyme (optional)", "clone-digest2", [["", "None"], ...ENZYMES.filter((enzyme) => enzyme.digestible).map(({ name }) => [name, name])], s.digestEnzyme2) : ""}${digestSelection}${s.method === "golden" && !s.goldenScarless ? field("Left adapter overhang (optional)", "clone-overhang", s.overhang) : ""}<label class="check-label"><input id="clone-reverse" type="checkbox" ${s.reverse ? "checked" : ""}>Reverse complement</label></div><div class="wf-actions">${button("Use current selection", "cloning-selection")}${button("Add region to construct", "cloning-add", canAdd ? "" : "disabled")}</div><p class="analysis-note">Coordinates refer to the original template, before orientation. First &gt; last crosses the origin only on circular templates. To remove a cassette from a circular backbone, select the retained region around it.</p>` +
+      (s.parts.some(part => this.closedSources.has(part.sourceId)) ? '<p class="notice">A source is closed. Its snapshot is included when you save this design. Reopen the original document to reconnect it.</p>' : "") +
       `<h3>2. Construct order</h3><div class="wf-order" id="cloning-parts">${s.parts.map((p, i) => `<div class="wf-order-row"><strong>${i + 1}. ${escape(p.label || this.api.documents().find((d) => d.id === p.sourceId)?.name || "Closed template")} · ${escape(this.cloningPartLocation(p))}</strong><select data-clone-orientation="${i}" aria-label="Orientation of design part ${i + 1}"><option value="forward" ${p.reverse ? "" : "selected"}>Forward</option><option value="reverse" ${p.reverse ? "selected" : ""}>Reverse</option></select>${button("↑", "cloning-up", `data-index="${i}" aria-label="Move design part ${i + 1} up" ${i ? "" : "disabled"}`)}${button("↓", "cloning-down", `data-index="${i}" aria-label="Move design part ${i + 1} down" ${i < s.parts.length - 1 ? "" : "disabled"}`)}${button("Remove", "cloning-remove", `data-index="${i}"`)}</div>`).join("") || "<p>Add the backbone and insert regions in the desired circular order.</p>"}</div>` +
       `<h3>3. Primer settings and design</h3><div class="wf-controls">${field("Minimum annealing length", "clone-min", s.minLength, { type: "number", extra: 'min="15" max="60"' })}${field("Maximum annealing length", "clone-max", s.maxLength, { type: "number", extra: 'min="15" max="60"' })}${field("Target annealing Tm (°C)", "clone-tm", s.targetTm, { type: "number" })}${field("Monovalent sodium (mM)", "clone-sodium", s.sodiumMm, { type: "number" })}${field("Each strand concentration (nM)", "clone-concentration", s.concentrationNm, { type: "number" })}</div><div class="wf-actions">${button("Design primers and preview", "cloning-preview", s.parts.length >= 2 ? "" : "disabled")}${button("Clear design", "cloning-clear")}</div><p class="analysis-note">Annealing regions are ranked by NN3 Tm and sequence flags. Colored 5′ tails are excluded from annealing Tm. Original-template binding counts screen specificity; hairpin/dimer flags count complementary runs, not ΔG.</p>` +
       `<div id="wf-result">${plan ? `<h3>4. Verified design</h3>${plan.origin ? notes([plan.origin.description]) : ""}${stale ? notes(["A source document changed or closed. Design again before exporting or creating DNA."]) : ""}<div class="operation-counts"><span>Construct<strong>${plan.record.sequence.length.toLocaleString()} bp circular</strong></span><span>PCR reactions<strong>${plan.reactions.filter((r) => r.pcr).length}</strong></span><span>Primers<strong>${plan.reactions.reduce((n, r) => n + r.primers.length, 0)}</strong></span><span>Sequence check<strong>Exact retained regions</strong></span></div><h3>Junctions (5′ → 3′)</h3><div class="data-card wf-scroll"><table class="data-table" id="cloning-junctions"><thead><tr><th>Join</th><th>${s.method === "gibson" ? "Overlap" : "Overhang"}</th><th>Length</th><th>${s.method === "gibson" ? "Overlap Tm" : "Enzyme"}</th></tr></thead><tbody>${plan.junctions.map((j) => `<tr><td>${j.from + 1} → ${j.to + 1}</td><td class="table-sequence">${escape(j.sequence)}</td><td>${j.length} bp</td><td>${j.tm === undefined ? escape(plan.options.enzyme) : j.tm.toFixed(1) + "°C"}</td></tr>`).join("")}</tbody></table></div>${plan.fidelity ? notes([plan.fidelity.available ? `Empirical matching: minimum correct-pair fraction ${(100 * plan.fidelity.minCorrectFraction).toFixed(2)}% in dataset ${plan.fidelity.dataset}. This is not a reaction-success probability.` : plan.fidelity.reason]) : ""}<h3>Primer order sheet (all oligos 5′ → 3′)</h3><div class="data-card wf-scroll"><table class="data-table" id="cloning-primers"><thead><tr><th>Primer / template</th><th>Full oligo: tail + annealing</th><th>Annealing Tm</th><th>Template sites</th><th>PCR size</th><th>Edit</th></tr></thead><tbody>${plan.reactions.flatMap((r) => r.primers.map((p, i) => `<tr><td>${escape(p.name)}<br><small>${escape(r.label)} · ${escape(r.sourceName)}</small></td><td class="table-sequence"><span class="primer-tail">${escape(p.tailSequence)}</span>${escape(p.annealingSequence)}</td><td>${r.properties[i].tm.toFixed(1)}°C</td><td>${r.binding[i].count}${r.binding[i].truncated ? "+ (limited)" : ""}</td><td>${r.pcr.sequence.length} bp</td><td>${button("Edit primer", "cloning-edit-primer", `data-key="${r.partIndex}-${i}"`)}</td></tr>`)).join("")}</tbody></table></div><div class="wf-actions">${button("Export primer CSV", "cloning-csv", disabled)}${button("Export design report (JSON)", "cloning-json", disabled)}${button("Add primers to source documents", "cloning-save-primers", disabled || (preview.primersSaved ? "disabled" : ""))}${button("Create construct + PCR documents", "cloning-create", disabled)}</div><p class="analysis-note">${preview.primersSaved ? "Designed primers added to source documents; each document has its own undo step. " : ""}DNA sources remain unchanged until you explicitly add primers. Created documents need Save. Save unfinished design (.pcdesign) to reopen its source snapshots, settings and primer edits. Export JSON is a separate verified-result report.</p><details class="wf-editor"><summary>Procedure and assumptions</summary><ol><li>Amplify PCR-designated regions with their listed primers; keep prepared fragments/modules as declared. Inspect specificity and primer flags.</li><li>${s.method === "gibson" ? "Assemble the PCR fragments using the designed homology." : `Digest and ligate the PCR fragments using ${escape(plan.options.enzyme)}; recognition sites and flanking bases are removed.`}</li><li>Verify the assembled clone by sequencing. Product preview is a sequence model, not experimental validation.</li></ol>${plan.assumptions.map((a) => `<p>${escape(a)}</p>`).join("")}</details>${notes(plan.warnings)}` : ""}</div>` +
@@ -860,7 +872,46 @@ class Workbench {
     if (s.method !== "golden") return "";
     return `<details class="wf-editor" ${d ? "open" : ""}><summary>Preview internal-site domestication on the selected source template</summary><div class="wf-controls">${field("Recognition site number (1-based)", "clone-dom-site", s.domesticationSite, { type: "number", extra: 'min="1"' })}<label class="check-label"><input type="checkbox" id="clone-dom-noncoding" ${s.allowNoncoding ? "checked" : ""}>Allow an explicit noncoding substitution</label>${button("Find site-removal candidates", "cloning-dom-preview")}</div><p class="analysis-note">Single-base proposals preserve translated proteins of all overlapping supported CDS annotations. Noncoding changes require the checkbox and do not predict regulatory effects. A created mutant is a design template requiring synthesis or mutagenesis; ordinary boundary PCR does not introduce these internal substitutions.</p>${d ? `<p>${escape(d.result.notice)} · ${d.result.sites.length} sites</p><div class="wf-scroll"><table class="data-table" id="domestication-candidates"><thead><tr><th>Base</th><th>Change</th><th>Protein / noncoding</th><th>Sites remaining</th><th>Action</th></tr></thead><tbody>${d.result.candidates.map((c, i) => `<tr><td>${c.position + 1}</td><td>${c.from} → ${c.to}</td><td>${c.coding.length ? escape(c.coding.join(", ")) + " (unchanged)" : "Noncoding change"}</td><td>${c.remainingSites}</td><td>${button("Create mutant design copy", "cloning-dom-create", `data-index="${i}"`)}</td></tr>`).join("")}</tbody></table></div>` : ""}</details>`;
   }
-  async importCloningDraft(text) {
+  // A detached source is available for saving only. A new preview still needs a live document.
+  preserveSource(doc) {
+    if (!this.cloning.parts.some(p => p.sourceId === doc.id)) return;
+    this.closedSources.set(doc.id, { ...publicRecord(doc), id: doc.id, originFormat: doc.originFormat || doc.sourceFormat });
+  }
+  reconnect(doc) {
+    for (const [id, saved] of this.closedSources) {
+      if (doc.trace || JSON.stringify(publicRecord(saved)) !== JSON.stringify(publicRecord(doc))) continue;
+      for (const part of this.cloning.parts) if (part.sourceId === id) part.sourceId = doc.id;
+      this.closedSources.delete(id);
+      this.cloning.preview = null;
+    }
+  }
+  getDraft() {
+    return cloningDraft(this.cloning, [...this.api.documents(), ...this.closedSources.values()]);
+  }
+  designRevision() {
+    if (!this.cloning.parts.length) return "";
+    const { preview, primerEditor, domestication, ...draft } = this.cloning;
+    const revisions = draft.parts.map(p => {
+      const doc = this.api.documents().find(d => d.id === p.sourceId);
+      return doc?.annotationChanges;
+    });
+    return JSON.stringify([draft, revisions]);
+  }
+  get dirtyDesign() {
+    return this.cloning.parts.length > 0 && this.designRevision() !== this.savedDesign;
+  }
+  async saveDesign() {
+    const revision = this.designRevision();
+    const draft = this.getDraft();
+    const result = await this.api.platform.saveFile(
+      this.cloning.name.replace(/[^\w.-]/g, "_") + ".pcdesign", JSON.stringify(draft, null, 2));
+    if (result.saved) {
+      this.savedDesign = revision;
+      this.api.toast("Saved design with embedded source copies.");
+    }
+    return result.saved;
+  }
+  async importCloningDraft(text, show = true) {
     const draft = parseCloningDraft(text),
       mapped = [],
       fresh = [];
@@ -874,7 +925,8 @@ class Workbench {
             d.topology === source.topology &&
             JSON.stringify(d.features) === JSON.stringify(source.features) &&
             JSON.stringify(d.primers) === JSON.stringify(source.primers) &&
-            JSON.stringify(d.dnaEnds) === JSON.stringify(source.dnaEnds),
+            JSON.stringify(d.dnaEnds) === JSON.stringify(source.dnaEnds) &&
+            JSON.stringify(d.assemblySource) === JSON.stringify(source.assemblySource),
         );
       if (existing) mapped.push(existing);
       else {
@@ -887,7 +939,7 @@ class Workbench {
         mapped.push(copy);
       }
     }
-    if (fresh.length) this.api.addRecords(fresh);
+    if (fresh.length) this.api.addRecords(fresh, { activateFirst: false });
     Object.assign(this.cloning, draft.settings, {
       parts: draft.parts.map((p) => ({
         ...p,
@@ -899,8 +951,11 @@ class Workbench {
       primerEditor: null,
     });
     this.assemblyMode = "design";
-    this.api.setView("assembly");
-    this.refresh();
+    this.savedDesign = this.designRevision();
+    if (show) {
+      this.api.setView("assembly");
+      this.refresh();
+    }
   }
   checkedCloningPlan() {
     const preview = this.cloning.preview;
@@ -1265,7 +1320,7 @@ class Workbench {
       })
       .finally(() => {
         const p = $("#wf-progress");
-        if (p && !this.pending) p.hidden = true;
+        if (p && !this.pending && this.api.isCurrent?.(this) !== false) p.hidden = true;
       });
     return true;
   }
@@ -1361,11 +1416,7 @@ class Workbench {
     const s = this.cloning,
       index = Number(target.dataset.index);
     if (action === "cloning-draft-save") {
-      const draft = cloningDraft(s, this.api.documents());
-      await this.api.platform.saveFile(
-        `${s.name.replace(/[^\w.-]/g, "_")}.pcdesign`,
-        JSON.stringify(draft, null, 2),
-      );
+      await this.saveDesign();
     } else if (
       action === "cloning-draft-open" ||
       action === "cloning-matrix-open"
@@ -1448,7 +1499,7 @@ class Workbench {
         throw new Error("Template changed. Preview domestication again.");
       const candidate = d.result.candidates[index];
       if (!candidate) throw new Error("Choose a domestication candidate.");
-      this.api.addRecords([structuredClone(candidate.record)]);
+      this.api.addRecords([structuredClone(candidate.record)], {comparisonSource:this.api.documents().find(v => v.id === d.sourceId)});
       return;
     } else if (action === "cloning-prepare-mode") {
       this.assemblyMode = "prepare";
@@ -1507,7 +1558,7 @@ class Workbench {
         this.api.documents().find((d) => d.id === p.sourceId),
       );
       if (sources.some((d) => !d))
-        throw new Error("A template was closed. Remove or reopen that part.");
+        throw new Error("A source closed. Reopen the unchanged document or save and reopen this design with its embedded sources.");
       const tokens = sources.map((d) => [d.id, recordToken(d)]);
       const plan = await this.job("cloning-design", [
         s.parts.map((p, i) => ({
@@ -2059,7 +2110,7 @@ class Workbench {
       ]);
       this.checked(preview.token);
       this.pcrPreview = null;
-      this.api.addRecords([result]);
+      this.api.addRecords([result], {comparisonSource:doc});
     } else await this.otherAction(action, target, doc, token);
   }
   async otherAction(action, target, doc, token) {
@@ -2227,7 +2278,7 @@ class Workbench {
         throw new Error(
           "Prepare this source again before opening its fragment.",
         );
-      this.api.addRecords([structuredClone(prepared.fragment.forward.record)]);
+      this.api.addRecords([structuredClone(prepared.fragment.forward.record)], {comparisonSource:source});
     } else if (action === "assembly-up" || action === "assembly-down") {
       const other = index + (action === "assembly-up" ? -1 : 1);
       if (other >= 0 && other < state.order.length)

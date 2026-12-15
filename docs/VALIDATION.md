@@ -1,43 +1,38 @@
-# PlasmidCraft 0.5.1 verification
+# PlasmidCraft 0.6.0 verification
 
-Updated 4 November 2026 for v0.5. This is software verification, not experimental validation of designed constructs.
+These checks cover the software. Experimental outcomes still require independent validation. See the build report and checksums attached to the release for package verification.
 
-## Release checks
+## Automated coverage
 
-The release workflow requires successful JavaScript syntax/unit tests, the complete renderer UI suites in Chromium and WebKit, native Rust checks/builds on both Mac architectures and Windows, and Linux Debian package packaging/startup checks for the exact tagged source commit. It verifies the source inventory and required artifacts before publishing. BUILD_REPORT.txt beside the installers records the commit and CI run links; SHA256SUMS.txt identifies the downloaded files.
+- File handling checks cover repeated opens, Save As destinations, disk changes and deletions, symlinks, Unicode paths, permission failures, mixed imports, format migration and long GenBank identifiers and comments.
+- Workspace checks cover independent document navigation, searches, zoom, restored scroll positions and drafts, reattached sources, numbering references after origin changes, and review views opened from View.
+- Recovery checks exercise automatic snapshots, expiry, simultaneous windows, multiple interrupted sessions, read and deletion failures, cancelling a close, restoration and cleanup after a normal quit.
+- Interface checks cover both Chromium and WebKit with local fixtures. They include narrow windows, Focus Editor, panning, floating tools, table widths, map labels and keyboard navigation, SVG and PNG output, visible selections and incremental editing. Scrolling tests compare all displayed positions against the original document and check that the scroll height remains stable.
+- Assistant tests use simulated providers and test credentials. They check profile isolation, retained attachments, stopping a request, generated copy links, comparison and clearing local data. Native tests use local mock endpoints. Live eligibility, billing, provider service availability and sign-in remain separate checks.
+- Existing regression coverage includes the file formats, report persistence and tool examples described in the individual guides. Cross-check imported annotations and any exchange file with an independent reader when accuracy matters.
 
-Local checks cover one authoritative editable document topology across unsaved tab switches, Undo/Redo, source-preview invalidation, circular-origin search/restriction analysis, GenBank/SnapGene exports and save/reopen in a fresh renderer, case-insensitive nested annotation definitions, longest-span retention, existing duplicate cleanup and undo/redo, close long-element matching, temporary Map/Sequence previews, confirmation/discard/save isolation, per-document source guards and compact ORF review. Local native Mac previews have been launched and their embedded renderer assets and signatures checked. User plasmids and imported vendor patterns used for local inspection are excluded from the public source and release.
+## Performance measurements
 
-The broader tests cover import/export, sequence/protein editing, annotation libraries, restriction enzymes, primers and PCR, mutagenesis, Sanger/whole-plasmid alignment, cloning/assembly, codon optimization, protein analysis, Help and simulated connected AI/native bridges. Public reference fixtures are checksum-pinned. Model tests include independent protein-property and enzyme reference values; no paid AI request or private plasmid upload is needed for the test suites.
+Run `node scripts/benchmark-editor.mjs` to exercise synthetic documents with 5,400, 12,000 and 100,000 bases. Set `PLASMIDCRAFT_BROWSER=webkit` to test WebKit. The optional first argument points to another source tree for comparison. The script intercepts all requests locally. It checks that a selection appears and all 13 simulated keystrokes are displayed.
+
+Selection, cursor and typing timings cover event handling and forced layout after one warm-up. The script records the median and 95th percentile of 12 samples. At this sample count, the latter is the slowest sample. Display paint and asynchronous decoration updates are excluded. Scroll figures are frame intervals during a fixed scroll. Different hardware, annotations, view settings and background tasks affect the results.
+
+## Recovery and file limits
+
+Recovery keeps one current snapshot per running session in the app profile. It is limited to 128 MB and available device storage. Inactive snapshots older than 14 days are removed at a subsequent check. Save after important changes. Work since the last checkpoint can be lost. Recovery restores copies and supported draft fields. Recreate temporary results and prepared parts. Save documents explicitly before a normal exit and keep separate backups of libraries.
+
+The editor checks for changes to a native project just before replacement. This reduces lost edits from stale files. It cannot coordinate concurrent writes by unrelated programs. Use separate filenames for simultaneous work. Comparison summaries show a span that can include unchanged positions. Matching repeated names across unrelated documents can be ambiguous.
 
 ## Distribution limits
 
-Mac bundles carry ad-hoc signatures without Developer ID/notarization. Windows packages are unsigned. CI build/test success does not establish installation compatibility on every supported OS or hardware configuration. Older macOS versions, Windows installation/WebView2 behavior and distribution-specific Linux environments require device acceptance testing. Live ChatGPT eligibility and provider billing/availability are separate from local mock tests. See [installation](RELEASE.md#installers) and [signing](RELEASE.md).
+Mac test previews use an ad hoc signature. A public publisher identity, notarization, Windows signing and clean installation tests on each target require separate verification. See [installation and signing](RELEASE.md#installers).
 
 ## Acceptance checks
 
 1. Install and launch the matching package on the target computer; confirm the example, version and native menus.
 2. Open representative DNA/protein files, perform edits, save/reopen `.pcraft` and verify sequence, annotations, primers and saved map layout. Try canceled/invalid file dialogs and Unicode paths.
-3. Confirm temporary annotation/ORF previews remain absent from saves until confirmation, duplicate cleanup has one-step Undo, and Circular/Linear changes update the document topology immediately, show unsaved state, affect tools before saving, survive tab switches/save/reopen and support Undo/Redo.
+3. Save and reopen a **.pcraft** with only a few Tight map features visible. Check that the same features appear on a single ring and that the standard map retains every annotation. Confirm temporary annotation/ORF previews remain absent from saves until confirmation, duplicate cleanup has one-step Undo, and Circular/Linear changes update the document topology immediately, show unsaved state, affect tools before saving, survive tab switches/save/reopen and support Undo/Redo.
 4. Review PCR, mutagenesis, assembly and alignment outputs against known examples; inspect exchanges in an independent reader.
 5. Verify normal unsaved-change prompts, profile/library backups and optional network-service behavior. Test scaling, keyboard controls and the minimum window size.
 
-Known limits include no autosave/crash recovery or collaborative cloud synchronization; finite feature-catalog coverage; close matching limited to ungapped full-reference substitutions; biological models that do not predict experimental success; and exchange formats that retain only their supported data subsets. Detailed limits are in the individual guides. All 13 guides are bundled for offline Help.
-
-## v0.5.1 review
-
-The annotation-only alignment copy is tested on a reverse-complemented circular query with an insertion and substitutions. Transferred feature coordinates are verified and no difference markers are added; the existing marked-copy behavior is retained. Both source molecules stay unchanged.
-
-The AI workspace has one connected workflow. Checks cover device reconnection, model selection, multi-plasmid attachment snapshots, unchanged-DNA omission and local retrieval, persisted conversation history, source guards, tool execution, cancellation and conversation reset. Paid-provider inference is mocked in these checks. External AI panel, menu commands, website/file handoff and current-guide instructions have been removed.
-
-The release gates require the full unit suite and both Chromium and WebKit UI suites, Rust formatting/native tests, and native builds for Apple Silicon, Intel Mac, Windows and Debian/Ubuntu. Exact CI results and source commit are recorded in BUILD_REPORT.txt with the published installers. Installation on other physical devices remains a separate acceptance check.
-
-## v0.5.1 interface review
-
-Checks cover renaming from the heading and circular/tight/linear map names, exact editor placement, Undo/Redo and Cancel; the revised account/API setup and model discovery; annotation review routing with empty or retained selections; aligned ligation settings at narrow widths; and movable/resizable panels with scaled content, keyboard resizing, reset, preserved input and reachable controls. Connected-provider tests use simulated transport rather than paid inference. The public release workflow publishes a regular release and marks it latest only after exact-commit native and renderer checks pass.
-
-## 0.5.1 feedback checks
-
-The regression checks exercise click-to-deselect in the map/overview, sequence annotations, Inspector and Features table; return tabs across Map/Sequence and document switches, including retained settings/results and scroll position; restriction-fragment labels and explicit dropdown selection; and removal of the redundant fragment-description text. Model tests cover retained or removed base 1, both physical orientations, multi-part ligation/overlap assembly, Gibson/Golden Gate designs, remapped annotations/primer sites, saved fragments and edit history. Saved cloning drafts retain restriction-enzyme and fragment choices. Source coordinates in labels are 1-based and inclusive.
-
-Interface checks run in both Chromium and WebKit on an Intel Mac runner; Apple Silicon has its own native build/test job. Exact release results are recorded with the downloadable installers.
+Feature coverage is finite. Close matching has the limitations described in the [feature guide](FEATURE_CATALOG_AND_EXCHANGE.md). Exchange formats preserve only their supported fields. The app does not synchronize documents with a cloud service.

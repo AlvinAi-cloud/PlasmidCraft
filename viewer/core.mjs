@@ -291,10 +291,19 @@ export function parseGenbank(text, filename = "sequence.gb") {
       )
         entry.description += " " + lines[i].trim();
     }
-    entry.comments = lines
-      .filter((l) => l.startsWith("COMMENT"))
-      .map((l) => l.slice(12).trim());
     const featureStart = lines.findIndex((l) => /^FEATURES\b/.test(l));
+    entry.comments = [];
+    const headerEnd = featureStart < 0 ? origin : featureStart;
+    for (let i = 0; i < headerEnd; i++) {
+      if (!/^COMMENT\s/.test(lines[i])) continue;
+      let value = lines[i].slice(12);
+      while (i + 1 < headerEnd && /^ {12}/.test(lines[i + 1]))
+        value += "\n" + lines[++i].slice(12);
+      const fullName = /^PlasmidCraft document name: (.+)$/.exec(value)?.[1];
+      if (fullName && entry.name === genbankId(fullName) && entry.name !== fullName)
+        entry.name = fullName;
+      else entry.comments.push(value.trim());
+    }
     const rawFeatures = [];
     let current = null;
     if (featureStart >= 0)
@@ -761,8 +770,17 @@ export function exportFasta(entry) {
   const name = entry.name.replace(/\s/g, "_").replace(/[<>\r\n]/g, "");
   return `>${name} ${entry.description.replace(/[\r\n]/g, " ")}\n${entry.sequence.match(/.{1,70}/g).join("\n")}\n`;
 }
+function genbankId(name) {
+  if (/^[\w.-]{1,16}$/.test(name)) return name;
+  // Keep a traditional LOCUS width without giving every long sibling the same prefix.
+  let hash = 2166136261;
+  for (const c of name) hash = Math.imul(hash ^ c.codePointAt(0), 16777619);
+  const prefix = name.replace(/[^\w.-]/g, "_").slice(0, 9) || "Untitled";
+  return prefix + "-" + (hash >>> 0).toString(16).padStart(8, "0").slice(-6);
+}
 export function exportGenbank(entry) {
-  const name = entry.name.replace(/[^\w.-]/g, "_").slice(0, 16) || "Untitled";
+  const fullName = entry.name.replace(/[\r\n]/g, " ") || "Untitled";
+  const name = genbankId(fullName);
   const date = new Date()
     .toLocaleDateString("en-GB", {
       day: "2-digit",
@@ -774,8 +792,10 @@ export function exportGenbank(entry) {
     .toUpperCase();
   const lines = [
     `LOCUS       ${name.padEnd(16)} ${String(entry.sequence.length).padStart(11)} bp    DNA     ${entry.topology.padEnd(8)} SYN ${date}`,
-    `DEFINITION  ${entry.description.replace(/[\r\n]/g, " ") || entry.name}`,
-    "COMMENT     Exported with PlasmidCraft. Original sequence preserved.",
+    "DEFINITION  " + (entry.description?.replace(/[\r\n]/g, " ") || fullName),
+    ...(fullName !== name ? ["COMMENT     PlasmidCraft document name: " + fullName] : []),
+    ...(entry.comments || []).map(value =>
+      "COMMENT     " + String(value).replace(/\r\n?|\n/g, "\n            ")),
     "FEATURES             Location/Qualifiers",
   ];
   const features = [...entry.features];

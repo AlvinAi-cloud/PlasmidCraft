@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import { fixturePage, chromium, testOutput } from "./ui-browser.mjs";
+import { fixturePage, chromium, testOutput, readDisplayedSequence } from "./ui-browser.mjs";
 import { syntheticTestRecord } from "./fixtures/synthetic-plasmid.mjs";
 import { serializeProject } from "../viewer/project.mjs";
 const browser = await chromium.launch({
@@ -80,7 +80,9 @@ try {
       .evaluate((el) => el.scrollWidth <= el.clientWidth + 2),
     true,
   );
-  assert.equal(await page.locator("[data-position]").count(), 4826);
+  const displayed = await readDisplayedSequence(page);
+  assert.equal(displayed.sequence, syntheticTestRecord().sequence);
+  assert.ok(displayed.peak < 4826);
   checks++;
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator('#main-panel [data-action="annotate"]').click();

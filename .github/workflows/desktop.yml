@@ -99,7 +99,11 @@ jobs:
           PRODUCT_NAME: ${{ steps.package.outputs.productName }}
         run: |
           APP="src-tauri/target/$BUILD_TARGET/release/bundle/macos/$PRODUCT_NAME.app"
-          codesign --force --sign - --timestamp=none "$APP"
+          # Preserve a distributor's signature and notarization when present.
+          SIGNATURE="$(codesign -dv --verbose=4 "$APP" 2>&1 || true)"
+          if ! grep -q '^Authority=' <<< "$SIGNATURE"; then
+            codesign --force --sign - --timestamp=none "$APP"
+          fi
           codesign --verify --deep --strict "$APP"
           bash .github/scripts/package-macos-dmg.sh "$APP" \
             "src-tauri/target/$BUILD_TARGET/release/bundle/dmg/PlasmidCraft-$PACKAGE_VERSION-$BUILD_TARGET.dmg"

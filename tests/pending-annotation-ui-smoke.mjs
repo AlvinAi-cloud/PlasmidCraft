@@ -192,7 +192,10 @@ try {
     await page.locator("#annotation-review-confirm").isDisabled(),
     true,
   );
-  assert.match(await panel.textContent(), /source document changed/);
+  // A different workspace hides its predecessor's review. Returning re-opens
+  // that document's pending selections without allowing cross-document apply.
+  assert.equal(await panel.isVisible(),false);
+  assert.equal(await page.locator("#feature-count").textContent(),"0");
   assert.equal(await pending().count(), 0);
   await page
     .locator("#document-tabs .file-tab")
@@ -202,6 +205,7 @@ try {
     await page.locator("#annotation-review-confirm").isDisabled(),
     false,
   );
+  assert.equal(await panel.isVisible(),true);
   assert.ok((await pending().count()) > 0);
   await panel.locator('[data-annotation-review="discard"]').last().click();
   checks++;

@@ -455,3 +455,45 @@ test("native document registrations cover sequence types without taking text-fil
   assert.ok(!nsis.includes("UserChoice"));
   assert.ok(!nsis.includes('WriteRegStr SHCTX "Software\\Classes\\.pcraft" ""'));
 });
+
+test("native project aliases share one owner, baseline and write lock", async () => {
+  const {host,state}=nativeHost();
+  host.crypto=globalThis.crypto;
+  host.__TAURI_INTERNALS__.invoke=()=>{};
+  const disk = String.raw`C:\Documents\Project.pcraft`;
+  const alias = String.raw`C:\Link\PROJECT.pcraft`;
+  const copied = String.raw`C:\Documents\Copy.pcraft`;
+  let writes=[], resolveWrite, started;
+  const writing = new Promise(resolve=>(started=resolve));
+  host.__TAURI__.core.invoke=async (command,data,options)=>{
+    if(command==="resolved_project_path") return data.path===alias ? disk.toUpperCase() : data.path;
+    assert.equal(command,"save_file_atomic");
+    writes.push({text:new TextDecoder().decode(data),baseline:options.headers["x-plasmidcraft-baseline"]});
+    if (writes.length===1){
+      started();
+      await new Promise(resolve=>(resolveWrite=resolve));
+    }
+  };
+  const platform=createPlatform(host);
+  const key=await platform.projectKey(disk);
+  assert.equal(key,await platform.projectKey(alias));
+  assert.notEqual(key,await platform.projectKey(copied));
+  const project={projectKey:key,projectPath:disk,baseline:"a".repeat(64)};
+  platform.trackProjects(()=>[project]);
+  state.savePath=alias;
+  await assert.rejects(platform.saveFile("export.txt","content"),/different tab/);
+  const options={project,forkContents:()=>"copy"};
+  const saving=platform.saveFile("test.pcraft","original",options);
+  await writing;
+  await assert.rejects(platform.saveFile("test.pcraft","second",options),/in progress/);
+  resolveWrite();
+  const result=await saving;
+  assert.equal(result.key,key);
+  assert.equal(platform.isWriting(key),false);
+  assert.deepEqual(writes,[{text:"original",baseline:project.baseline}]);
+  state.savePath=copied;
+  await platform.saveFile("test.pcraft","original",options);
+  assert.deepEqual(writes[1],{text:"copy",baseline:undefined});
+  await assert.rejects(platform.saveFile("test.pcraft","original",{...options,currentPath:copied}),/PROJECT_CONFLICT/);
+});
+

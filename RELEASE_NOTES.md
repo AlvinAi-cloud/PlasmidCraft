@@ -1,18 +1,20 @@
-# PlasmidCraft 0.5.1
+# PlasmidCraft 0.6.0
 
-Updated desktop plasmid viewer, editor and cloning design workspace.
+Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Contact [huiwang.ai@virginia.edu](mailto:huiwang.ai@virginia.edu).
 
-- Click a selected annotation again to deselect it in Map, Sequence, Features and the Inspector.
-- Open tools appear in a return-tab row. Inspect another view or plasmid, then return to the working document with draft settings, results and scroll position retained.
-- Restriction fragments show their original source coordinates and length, including origin-crossing ranges, in preparation tables, fragment choices and construct order.
-- Circular assemblies use the largest retained fragment as the numbering reference. Its original base 1 is preserved when retained; otherwise numbering starts at that fragment's beginning. Annotations and primer sites follow the new coordinates. This applies to restriction ligation, overlap assembly, Gibson/HiFi and Golden Gate design. Linear products retain their declared order.
-- Removed the redundant text below the digest-fragment selector. The selected fragment's coordinates and length remain in the selector.
-- Saved unfinished cloning designs retain restriction-enzyme and fragment choices. Fragment source numbering is preserved in native .pcraft files and edit history.
+## Highlights
 
-Prepared by Huiwang Ai at the University of Virginia with ChatGPT Codex. Contact: huiwang.ai@virginia.edu.
+- Reopen a project without creating a competing tab, start a separate copy when needed and detect changes on disk before saving. Save As updates the file shown on the tab.
+- Resume work in each open document with its own selections, view, search and scroll position. Search the workspace with ⌘K or Ctrl+K, return with Back and Forward, and keep independent alignment and assembly drafts.
+- Recover unsaved documents and supported drafts as copies after an interruption. Choose Save, Discard or Cancel on normal close.
+- Inspect a circular origin change, previous revision or generated copy from View → What Changed? or View → Edit History. Everyday views keep their existing space.
+- Use Focus Editor to give maps and sequences more room. Follow map labels with the pointer or keyboard.
+- Choose which features appear on a single-ring Tight map and its figures. Search by name, type or position. Save as **.pcraft** to keep the map style and feature choices when you reopen the project.
+- Preview and export maps as SVG or PNG with adjustable labels, resolution and background. Use adjustable interface size, resizable tables, collapsible Inspector sections and movable panels.
+- Edit and scroll long documents with fewer redraws. Preserve supported GenBank comments and long names during round trips.
+- Switch named AI chats, manage individual retained attachments and review generated documents. Saved conversations are separated by connection.
+- Read the updated offline guides and opt into preview updates under View → Display and Recovery.
 
-Downloads include Mac Apple Silicon and Intel DMGs, Windows x64 NSIS, Debian/Ubuntu amd64 .deb, matching source and checksums. The app name remains PlasmidCraft. Mac bundles are ad-hoc signed without Apple notarization; Windows packages are unsigned.
+## Installation
 
-Users of 0.5 can use Help → Check for Updates. Users upgrading from 0.41 or 0.42 should install 0.5.1 manually once because those earlier update checkers compare the version numbers differently.
-
-Feature lists can be imported from an existing SnapGene installation; instructions are in Help → Feature Libraries and File Formats. Vendor databases are not bundled. Keep .pcraft master documents, save unfinished cloning work as .pcdesign, and review designed constructs before experimental use. Tool tabs are kept for the current app session; there is no autosave or crash recovery.
+Save your projects and back up libraries. Recovery copies remain local and temporary. Save generated documents individually. Choose the Apple Silicon or Intel DMG, Windows x64 installer or Linux amd64 DEB. Verify downloads against the included checksums. The Mac packages are not notarized and the Windows installer is unsigned. Check **Help → Verification and limitations** for test scope and platform acceptance.

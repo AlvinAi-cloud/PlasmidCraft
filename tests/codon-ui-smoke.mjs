@@ -286,7 +286,13 @@ try {
   checks++;
   await close();
   await page.locator(`#document-tabs [data-document="${id}"]`).click();
-  await page.locator('.annotation-row[data-feature="gene"]').click();
+  // Returning to a document restores its selected row. Clicking an already
+  // selected annotation a second time correctly deselects it.
+  const restored = page.locator('.annotation-row[data-feature="gene"]');
+  assert.ok(await restored.evaluate(el=>el.classList.contains("active")));
+  await restored.click();
+  assert.equal(await restored.evaluate(el=>el.classList.contains("active")),false);
+  await restored.click();
   await page.locator('[data-view="sequence"]').click();
   await page.locator("#sequence-editor").click({ button: "right" });
   await page.locator("#context-optimize-codons").click();

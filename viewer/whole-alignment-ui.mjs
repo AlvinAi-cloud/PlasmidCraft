@@ -51,8 +51,7 @@ export class WholeAlignmentUI {
     if (!target.id.startsWith("whole-")) return false;
     if (target.closest("#whole-advanced")) this.advanced = true;
     if (target.id === "whole-reference") {
-      this.api.activate(target.value);
-      this.api.setView("alignment");
+      this.api.openComparison(target.value);
       this.page = 0;
       this.api.refresh();
       return true;
@@ -244,8 +243,7 @@ export class WholeAlignmentUI {
       throw new Error("Choose 1–10 query sequences.");
     if (recordToken(this.api.active()) !== token)
       throw new Error("The reference changed during import. Import again.");
-    const added = this.api.addRecords(records);
-    this.api.activate(reference.id);
+    const added = this.api.addRecords(records, { activateFirst: false });
     this.api.setView("alignment");
     for (const query of added) {
       this.queryId = query.id;
@@ -278,7 +276,7 @@ export class WholeAlignmentUI {
       ]);
     this.reportIndex = 0;
     this.page = 0;
-    this.api.setView("alignment");
+    this.api.openComparison(this.api.active().id);
     this.api.refresh();
   }
   async action(action, target) {
@@ -396,7 +394,7 @@ export class WholeAlignmentUI {
       const markers = record.features.filter(
         (f) => f.qualifiers?.alignment_operation && !inheritedIds.has(f.id),
       );
-      this.api.addRecords([record]);
+      this.api.addRecords([record], {comparisonSource:doc});
       this.api.setView("map");
       if (markDifferences && markers[0]) this.api.showFeature(markers[0].id);
       this.api.toast(
@@ -448,7 +446,7 @@ export class WholeAlignmentUI {
         comments: [],
         warnings: [],
       };
-      this.api.addRecords([orientedPlasmidCopy(source, report)]);
+      this.api.addRecords([orientedPlasmidCopy(source, report)], {comparisonSource:source});
       return;
     } else if (key === "export")
       await this.api.platform.saveFile(

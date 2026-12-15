@@ -66,7 +66,7 @@ try {
       core: {
         invoke: async (command, data, options) => {
           if (command === "take_open_documents") return state.pendingOpen?.splice(0) || [];
-          if (command === "check_for_update") return { version: "0.42.0", prerelease: true };
+          if (command === "check_for_update") return { version: "0.7.0", prerelease: !!data.includePrerelease };
           if (command === "open_update_download") {
             state.updateVersion = data.version;
             return;
@@ -83,6 +83,13 @@ try {
               c.charCodeAt(0),
             ),
           );
+          const digest = options.headers["x-plasmidcraft-baseline"];
+          if (digest) {
+            const current = new Uint8Array(state.files[path]);
+            const actual = new Uint8Array(await crypto.subtle.digest("SHA-256", current));
+            if ([...actual].map(v => v.toString(16).padStart(2, "0")).join("") !== digest)
+              throw new Error("PROJECT_CONFLICT");
+          }
           await window.__TAURI__.fs.writeFile(path, data);
         },
       },
@@ -141,11 +148,21 @@ try {
     /PlasmidCraft/,
   );
   checks++;
+  await page.locator("#plasmid-map").waitFor();
+  assert.equal(await page.locator(".application-bar").isVisible(),false);
+  assert.equal(await page.locator(".statusbar #version-label").textContent(),
+    JSON.parse(await fs.readFile(path.join(root,"package.json"),"utf8")).version);
+  await page.screenshot({path:testOutput("desktop-workspace.png")});
+  await page.evaluate(() => window.__desktopMock.menu("focus-editor"));
+  assert.equal(await page.locator(".commandbar").isVisible(),false);
+  await page.locator("#focus-editor").click();
+  assert.equal(await page.locator(".commandbar").isVisible(),true);
+  checks++;
   await page.evaluate(() => window.__desktopMock.menu("check-updates"));
   await page.getByRole("button", { name: "Download installer" }).waitFor();
-  assert.match(await page.locator("#update-status").textContent(), /0.42.0 \(pre-release\)/);
+  assert.doesNotMatch(await page.locator("#update-status").textContent(), /pre-release/);
   await page.getByRole("button", { name: "Download installer" }).click();
-  await page.waitForFunction(() => window.__desktopMock.updateVersion === "0.42.0");
+  await page.waitForFunction(() => window.__desktopMock.updateVersion === "0.7.0");
   await page.locator('#modal [data-action="close-modal"]').first().click();
   checks++;
   await page.locator("#open-file").click();
@@ -296,21 +313,33 @@ try {
     window.__desktopMock.picked = ["/chosen/example.pcraft"];
     window.__desktopMock.menu("open");
   });
-  await page.waitForFunction(
-    () => document.querySelector("#doc-count").textContent === "3",
-  );
-  assert.equal(
-    await page.locator("#document-format").textContent(),
-    "PlasmidCraft",
-  );
-  assert.match(
-    await page.locator("#inspector").textContent(),
-    /Desktop annotation/,
-  );
-  assert.doesNotMatch(
-    await page.locator("#inspector").textContent(),
-    /Second desktop annotation/,
-  );
+  await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("already open"));
+  assert.equal(await page.locator("#doc-count").textContent(), "2");
+  assert.equal(await page.locator("#document-tabs .active .name").textContent(),"example.pcraft");
+  assert.match(await page.locator("#inspector").textContent(), /Second desktop annotation/);
+  assert.equal(await page.locator(".file-tab.active .unsaved-dot").count(),1);
+  checks++;
+  // An explicit copy has no write access to its parent file.
+  await page.evaluate(() => window.__desktopMock.menu("open-copy"));
+  await page.waitForFunction(() => document.querySelector("#doc-count").textContent === "3");
+  assert.match(await page.locator("#inspector").textContent(), /Desktop annotation/);
+  assert.doesNotMatch(await page.locator("#inspector").textContent(), /Second desktop annotation/);
+  await page.evaluate(() => {
+    window.__desktopMock.savePath="/chosen/example.pcraft";
+    window.__desktopMock.menu("save-project");
+  });
+  await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("different tab"));
+  await page.evaluate(() => {
+    window.__desktopMock.savePath="/chosen/backup.pcraft";
+    window.__desktopMock.menu("save-project-as");
+  });
+  await page.waitForFunction(() => document.querySelector(".file-tab.active .name").textContent === "backup.pcraft");
+  assert.equal(await page.locator("#document-format").textContent(),"PlasmidCraft");
+  const uidOnDisk = path => page.evaluate(p=>
+    JSON.parse(new TextDecoder().decode(new Uint8Array(window.__desktopMock.files[p]))).record.documentUid,path);
+  const backupUid = await uidOnDisk("/chosen/backup.pcraft");
+  assert.ok(backupUid);
+  assert.notEqual(backupUid, saved.documentUid);
   checks++;
   await editAnnotation("Reopened annotation");
   const beforeSaveDialogs = await page.evaluate(
@@ -334,6 +363,31 @@ try {
     beforeSaveDialogs,
   );
   assert.equal(await page.locator("#dirty-indicator").isHidden(), true);
+  checks++;
+  // External edits preserve the file on disk and keep unsaved changes in the tab.
+  assert.equal(await uidOnDisk("/chosen/backup.pcraft"),backupUid);
+  await editAnnotation("Latest local annotation");
+  await page.evaluate(() => {
+    const mock = window.__desktopMock;
+    mock.files["/chosen/backup.pcraft"] = [42, 69];
+    mock.picked = ["/chosen/backup.pcraft"];
+    mock.menu("open");
+  });
+  await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("already open"));
+  assert.equal(await page.locator(".file-tab.active .name").textContent(),"backup.pcraft");
+  assert.equal(await page.locator("#doc-count").textContent(),"3");
+  await page.evaluate(() => window.__desktopMock.menu("save-project"));
+  await page.locator('[data-decision="cancel"]').click();
+  assert.equal(await page.locator("#dirty-indicator").isVisible(),true);
+  assert.deepEqual(await page.evaluate(() => window.__desktopMock.files["/chosen/backup.pcraft"]),[42,69]);
+  await page.evaluate(() => {
+    window.__desktopMock.savePath="/chosen/rescued.pcraft";
+    window.__desktopMock.menu("save-project");
+  });
+  await page.locator('[data-decision="copy"]').click();
+  await page.waitForFunction(() => document.querySelector(".file-tab.active .name").textContent === "rescued.pcraft");
+  assert.notEqual(await uidOnDisk("/chosen/rescued.pcraft"),backupUid);
+  assert.deepEqual(await page.evaluate(() => window.__desktopMock.files["/chosen/backup.pcraft"]),[42,69]);
   checks++;
   const copyFeature = page.locator('.annotation-row[data-feature="feature-1"]');
   if (!(await copyFeature.getAttribute("class")).split(/\s+/).includes("active")) await copyFeature.click();
@@ -377,12 +431,13 @@ try {
   checks++;
   // An inactive document still has unsaved changes, even though the active one is saved.
   await page.evaluate(() => window.__desktopMock.menu("quit"));
-  await page.waitForFunction(() => window.__desktopMock.confirmations === 1);
+  await page.locator('[data-decision="cancel"]').click();
   assert.equal(await page.evaluate(() => window.__desktopMock.destroyed), 0);
   await page.evaluate(() => {
     window.__desktopMock.confirm = true;
     window.__desktopMock.menu("quit");
   });
+  await page.locator('[data-decision="discard"]').click();
   await page.waitForFunction(() => window.__desktopMock.destroyed === 1);
   checks++;
   assert.deepEqual(errors, []);

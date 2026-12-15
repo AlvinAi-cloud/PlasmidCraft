@@ -56,7 +56,16 @@ impl DeviceVault {
 }
 impl Vault for DeviceVault {
     fn read(&self) -> Result<Option<Vec<u8>>, String> {
-        self.read_with_legacy(legacy_connection)
+        // Only the original application profile owns the historical Keychain
+        // entry. An isolated preview must start with an empty account list.
+        if self
+            .path
+            .ends_with("org.plasmidcraft.desktop/api/connection.json")
+        {
+            self.read_with_legacy(legacy_connection)
+        } else {
+            self.read_with_legacy(|| None)
+        }
     }
     fn write(&self, value: &[u8]) -> Result<(), String> {
         if value.len() as u64 > self.max_bytes {

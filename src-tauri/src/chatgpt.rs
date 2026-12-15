@@ -123,11 +123,27 @@ impl PlatformVault {
         let name = format!("{:x}.json", Sha256::digest(key.as_bytes()));
         DeviceVault::with_limit(self.directory.join(name), 250000)
     }
+    fn read_profile(
+        &self,
+        key: &str,
+        legacy: impl FnOnce() -> Option<Vec<u8>>,
+    ) -> Result<Option<Vec<u8>>, String> {
+        // Only the original profile can migrate sessions from the shared legacy service.
+        self.file(key).read_with_legacy(|| {
+            if self
+                .directory
+                .ends_with("org.plasmidcraft.desktop/chatgpt/sessions")
+            {
+                legacy()
+            } else {
+                None
+            }
+        })
+    }
 }
 impl Vault for PlatformVault {
     fn read(&self, key: &str) -> Result<Vec<u8>, String> {
-        self.file(key)
-            .read_with_legacy(|| legacy_session(key))
+        self.read_profile(key, || legacy_session(key))
             .map_err(|_| "Could not read the saved ChatGPT session on this computer.".to_string())?
             .ok_or("This ChatGPT account needs sign-in again.".into())
     }
@@ -1438,6 +1454,34 @@ mod tests {
     use super::*;
     use jsonwebtoken::{encode, EncodingKey, Header};
     use std::sync::Arc;
+
+    #[test]
+    fn legacy_chatgpt_sessions_are_exclusive_to_the_original_profile() {
+        let root = tempfile::tempdir().unwrap();
+        let profile = |id: &str| PlatformVault {
+            directory: root.path().join(id).join("chatgpt/sessions"),
+        };
+        let preview = profile("org.plasmidcraft.preview06");
+        let desktop = profile("org.plasmidcraft.desktop");
+        let key = "same-registration";
+        let missing = preview
+            .read_profile(key, || panic!("preview queried the old Keychain service"))
+            .unwrap();
+        assert!(missing.is_none());
+        desktop
+            .read_profile(key, || Some(b"original".to_vec()))
+            .unwrap();
+        preview.write(key, b"test-session").unwrap();
+        assert_eq!(preview.read(key).unwrap(), b"test-session");
+        assert_eq!(
+            desktop
+                .read_profile(key, || panic!("migration should run only once"))
+                .unwrap()
+                .unwrap(),
+            b"original"
+        );
+    }
+
     #[derive(Default, Clone)]
     struct MemoryVault {
         items: Arc<Mutex<HashMap<String, Vec<u8>>>>,

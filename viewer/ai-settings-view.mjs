@@ -34,7 +34,7 @@ export function connectionSettings(vm, {e, button, providers}) {
     <p class="analysis-note">Remembered API keys and ChatGPT sessions stay in this computer’s app settings. They are excluded from plasmid documents and exports.</p>
     <p role="status">${vm.restoring ? 'Restoring saved connection…' : vm.pending ? 'Waiting for provider…' : ''}</p>
     <p class="modal-error" role="alert">${e(vm.error)}</p>
-  </div><div class="modal-footer">${button('Done','settings-close')}</div>`;
+  </div><div class="modal-footer">${button('Delete local chats…','manage-chats',busy || vm.historyLoading ? 'disabled' : '')}${button('Done','settings-close')}</div>`;
 }
 
 export function chatGPTAccountSection(vm, {e, button}) {

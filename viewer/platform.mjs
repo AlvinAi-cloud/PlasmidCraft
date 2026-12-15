@@ -1,5 +1,17 @@
 /** A narrow desktop bridge. Sequence processing is identical in both runtimes. */
 export const FILE_LIMIT = 50 * 1024 * 1024;
+export async function fingerprint(bytes, host = globalThis) {
+  if (!host.crypto?.subtle) {
+    const invoke = host.__TAURI__?.core?.invoke;
+    if (invoke) {
+      const digest = await invoke("document_fingerprint", bytes);
+      if (typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest)) return digest;
+    }
+    throw new Error("Cannot verify the file version. Reopen the desktop app before saving.");
+  }
+  const hash = new Uint8Array(await host.crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 export const OPEN_FILTERS = [
   {
     name: "DNA, proteins, plasmids, and Sanger traces",
@@ -23,6 +35,15 @@ export const OPEN_FILTERS = [
 
 export function createPlatform(host = globalThis) {
   const desktop = Boolean(host.__TAURI_INTERNALS__ || host.__TAURI__);
+  const writes = new Set();
+  let owners = () => [];
+  // Ask the native file scope to resolve symlinks, native case and path aliases.
+  async function projectKey(path) {
+    const resolved = host.__TAURI_INTERNALS__?.invoke
+      ? await api().core.invoke("resolved_project_path", { path }) : path;
+    return /^[a-z]:[\\/]/i.test(resolved) || resolved.startsWith("\\\\")
+      ? resolved.toLowerCase() : resolved;
+  }
   const api = () => {
     const tauri = host.__TAURI__;
     if (!tauri?.dialog || !tauri?.fs || !tauri?.window) {
@@ -81,6 +102,8 @@ export function createPlatform(host = globalThis) {
       type = "text/plain",
       extensions = [filename.split(".").at(-1)],
       currentPath = null,
+      project = null,
+      forkContents = null,
     } = {},
   ) {
     if (desktop) {
@@ -92,31 +115,53 @@ export function createPlatform(host = globalThis) {
           filters: [{ name: "PlasmidCraft export", extensions }],
         }));
       if (!target) return { saved: false, path: null };
-      const bytes =
-        typeof text === "string"
-          ? new TextEncoder().encode(text)
-          : text instanceof Uint8Array
-            ? text
-            : text instanceof ArrayBuffer
-              ? new Uint8Array(text)
-              : null;
-      if (!bytes) throw new Error("Export data must be text or binary bytes.");
-      if (bytes.length > FILE_LIMIT)
-        throw new Error("The document exceeds the 50 MB file limit.");
-      const invoke = tauri.core?.invoke;
-      if (!invoke)
-        throw new Error(
-          "The native save service is unavailable. Open the latest PlasmidCraft app.",
+      const key = await projectKey(target);
+      if (writes.has(key)) throw new Error("Another save to this file is in progress.");
+      const owner = owners().find((d) => d.projectKey === key || d.projectPath === target);
+      if (owner && owner !== project)
+        throw new Error("That project is already open in a different tab. Choose a different filename.");
+      if (project && !/\.pcraft$/i.test(target))
+        throw new Error("Save this project with a .pcraft extension.");
+      if (currentPath && project?.projectKey && key !== project.projectKey)
+        throw new Error("PROJECT_CONFLICT: The destination now points to a different file.");
+      writes.add(key);
+      try {
+        // A new destination gets a separate persistent identity. Re-selecting
+        // the current file retains its original identity and conflict check.
+        if (forkContents && project?.projectKey && key !== project.projectKey)
+          text = forkContents();
+        const bytes =
+          typeof text === "string"
+            ? new TextEncoder().encode(text)
+            : text instanceof Uint8Array
+              ? text
+              : text instanceof ArrayBuffer
+                ? new Uint8Array(text)
+                : null;
+        if (!bytes) throw new Error("Export data must be text or binary bytes.");
+        if (bytes.length > FILE_LIMIT)
+          throw new Error("The document exceeds the 50 MB file limit.");
+        const invoke = tauri.core?.invoke;
+        if (!invoke)
+          throw new Error(
+            "The native save service is unavailable. Open the latest PlasmidCraft app.",
+          );
+        const encodedPath = btoa(
+          Array.from(new TextEncoder().encode(target), (b) =>
+            String.fromCharCode(b),
+          ).join(""),
         );
-      const encodedPath = btoa(
-        Array.from(new TextEncoder().encode(target), (b) =>
-          String.fromCharCode(b),
-        ).join(""),
-      );
-      await invoke("save_file_atomic", bytes, {
-        headers: { "x-plasmidcraft-path": encodedPath },
-      });
-      return { saved: true, path: target };
+        const headers = { "x-plasmidcraft-path": encodedPath };
+        const baseline = project ? await fingerprint(bytes) : null;
+        if (owner && project) {
+          if (!project.baseline) throw new Error("PROJECT_CONFLICT: Original version unknown.");
+          headers["x-plasmidcraft-baseline"] = project.baseline;
+        }
+        await invoke("save_file_atomic", bytes, { headers });
+        return { saved: true, path: target, key, baseline };
+      } finally {
+        writes.delete(key);
+      }
     }
     const url = host.URL.createObjectURL(new host.Blob([text], { type }));
     const link = host.document.createElement("a");
@@ -148,25 +193,26 @@ export function createPlatform(host = globalThis) {
     if (desktop) await api().window.getCurrentWindow().setTitle(title);
   }
 
-  async function install({ hasUnsavedChanges, onMenu, onFiles, onError = () => {} }) {
+  async function install({ hasUnsavedChanges, onMenu, onFiles, beforeClose, onCloseFailure, onError = () => {} }) {
     if (!desktop) return () => {};
     const tauri = api(),
       window = tauri.window.getCurrentWindow();
     let closing = false;
     const unlistenClose = await window.onCloseRequested(async (event) => {
-      if (!hasUnsavedChanges()) return;
+      if (!hasUnsavedChanges() && !beforeClose) return;
       event.preventDefault();
       if (closing) return;
       closing = true;
       try {
         if (
-          await confirmDiscard(
+          beforeClose ? await beforeClose() : await confirmDiscard(
             "Save your PlasmidCraft documents and export any unsaved workspace libraries before quitting. Discard unsaved changes?",
           )
         ) {
           await window.destroy();
         }
       } catch (error) {
+        onCloseFailure?.();
         onError(error);
       } finally {
         closing = false;
@@ -215,6 +261,9 @@ export function createPlatform(host = globalThis) {
   }
   return {
     desktop,
+    projectKey,
+    trackProjects(getDocuments) { owners = getDocuments; },
+    isWriting(key) { return writes.has(key); },
     pickFiles,
     saveFile,
     confirmDiscard,
@@ -222,7 +271,17 @@ export function createPlatform(host = globalThis) {
     setTitle,
     install,
     closeWindow,
-    checkForUpdate: () => aiInvoke("check_for_update"),
+    setInterfaceScale: async percent => {
+      if (desktop && typeof host.__TAURI_INTERNALS__?.invoke === "function")
+        return aiInvoke("set_interface_scale",{percent});
+      // Isolated engine fixtures do not expose the native WebView zoom command.
+      if (host.document) {
+        const sheet = host.document.documentElement;
+        sheet.style.zoom = String(percent / 100);
+        host.document.body.style.height = (10000 / percent) + "vh";
+      }
+    },
+    checkForUpdate: (includePrerelease = false) => aiInvoke("check_for_update", { includePrerelease }),
     openUpdateDownload: (version) => aiInvoke("open_update_download", { version }),
     blastSubmit: (query) => aiInvoke("blast_submit", { query }),
     blastOpenResults: (rid) => aiInvoke("blast_open_results", { rid }),
