@@ -111,7 +111,12 @@ fn replace_checked(path: &Path, bytes: &[u8], expected: Option<&str>) -> Result<
             e.error
         )
     })?;
-    #[cfg(unix)]
+    drop(_commit);
+    // On macOS a user can grant access to a file without granting access
+    // to its containing folder. Opening that directory after a successful
+    // rename can block on a separate privacy prompt. The new file itself
+    // has already been synced before atomic replacement on every platform.
+    #[cfg(all(unix, not(target_os = "macos")))]
     if let Ok(directory) = fs::File::open(parent) {
         let _ = directory.sync_all();
     }

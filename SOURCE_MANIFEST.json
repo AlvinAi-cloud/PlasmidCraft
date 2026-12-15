@@ -436,7 +436,7 @@
     },
     {
       "path": "src-tauri/src/files.rs",
-      "sha256": "9a935d00e1eb1a20cee0e0b03cae4a84e49c9128655c86093a637ff93fee3592"
+      "sha256": "e257361a2b54e163b2d4eb326931577ff26b177b07a507055043510d1ef18bfb"
     },
     {
       "path": "src-tauri/src/lib.rs",
