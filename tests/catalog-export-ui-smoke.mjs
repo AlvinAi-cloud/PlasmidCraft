@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import { COMMON_FEATURE_LIBRARY as catalog } from "../viewer/common-features.mjs";
+import { COMMON_FEATURE_LIBRARY as catalog, LIBRARY_PAGE_SIZE } from "../viewer/unified-library.mjs";
 import { serializeProject, parseProject } from "../viewer/project.mjs";
 import { snapgeneExport } from "../viewer/snapgene-export.mjs";
 import { parseSnapgene } from "../viewer/core.mjs";
@@ -59,12 +59,45 @@ try {
     );
   }
   await command("Tools", "feature-libraries");
-  assert.equal(await page.locator("#library-entries tbody tr").count(), 68);
+  assert.equal(await page.locator("#library-entries tbody tr").count(), LIBRARY_PAGE_SIZE);
+  assert.match(await page.locator("#library-entry-count").textContent(), /1064 of 1064/);
   assert.equal(
     await page.locator('[data-wf-action="library-delete"]').isDisabled(),
     true,
   );
   assert.equal(await page.locator("#lib-entry-name").isVisible(), false);
+  checks++;
+  for (const width of [760, 960, 1330, 1440]) {
+    await page.setViewportSize({width, height: width === 760 ? 600 : 1000});
+    const fits = await page.locator(".library-filters").evaluate(panel => {
+      const fields = [...panel.querySelectorAll("label,button")];
+      return panel.getBoundingClientRect().right <= innerWidth &&
+        fields.every((field, index) => {
+          const a = field.getBoundingClientRect();
+          return field.scrollWidth <= field.clientWidth + 1 &&
+            fields.slice(index + 1).every(other => {
+              const b = other.getBoundingClientRect();
+              return b.left >= a.right - 1 || a.left >= b.right - 1 ||
+                b.top >= a.bottom - 1 || a.top >= b.bottom - 1;
+            });
+        });
+    });
+    assert.ok(fits, `catalog controls fit at ${width}px`);
+  }
+  checks++;
+  await click("library-next");
+  assert.match(await page.locator(".library-pages").textContent(), /51–100/);
+  await click("library-previous");
+  assert.equal(await page.locator('[data-wf-action="library-previous"]').isDisabled(), true);
+  const last = catalog.features.at(-1);
+  await page.locator("#library-filter").fill(last.provenance.recordName);
+  assert.ok((await page.locator("#library-entries").textContent()).includes(last.name));
+  assert.equal(await page.locator(".library-pages").count(), 0);
+  const full = page.waitForEvent("download");
+  await click("library-export");
+  const exported = JSON.parse(await fs.readFile(await (await full).path(), "utf8"));
+  assert.equal(exported.features.length, catalog.features.length);
+  assert.equal(exported.features.at(-1).id, last.id);
   checks++;
   await page.locator("#library-filter").fill("Myc tag");
   assert.equal(await page.locator("#library-entries tbody tr").count(), 1);
@@ -118,7 +151,8 @@ try {
   );
   await page.locator("#library-filter").fill("");
   await page.locator("#library-category").selectOption("");
-  assert.equal(await page.locator("#library-entries tbody tr").count(), 68);
+  assert.equal(await page.locator("#library-entries tbody tr").count(), LIBRARY_PAGE_SIZE);
+  assert.match(await page.locator("#library-entry-count").textContent(), /1064 of 1064/);
   await page.locator("#library-filter").fill("Myc tag");
   await page.locator('[data-wf-action="library-edit"]').click();
   assert.equal(
@@ -168,6 +202,15 @@ try {
   await page.reload();
   await page.locator("#plasmid-map").waitFor();
   await command("Tools", "feature-libraries");
+  assert.equal(await page.locator("#library-search-all").isChecked(), true);
+  assert.match(await page.locator("#library-entry-count").textContent(), /1066 of 1066/);
+  await page.locator("#library-filter").fill("Private test motif");
+  assert.equal(await page.locator("#library-entries tbody tr").count(), 1);
+  assert.match(await page.locator("#library-entries").textContent(), /Synthetic/);
+  await page.locator("#library-filter").fill("GenoLIB");
+  assert.match(await page.locator("#library-entry-count").textContent(), /996 of 1066/);
+  await page.locator("#library-search-all").uncheck();
+  await page.locator("#library-filter").fill("");
   assert.equal(await page.locator("#library-entries tbody tr").count(), 1);
   assert.match(
     await page.locator("#library-select option:checked").textContent(),

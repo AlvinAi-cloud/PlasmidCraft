@@ -105,7 +105,7 @@ import { CodonUI } from "./codon-ui.mjs";
 import { isProteinInput, serializeProteinDocument, parseProteinFile } from "./protein-documents.mjs";
 import { snapgeneExport } from "./snapgene-export.mjs";
 import { AiUI } from "./ai-ui.mjs";
-import { COMMON_FEATURE_LIBRARY } from "./common-features.mjs";
+import { COMMON_FEATURE_LIBRARY } from "./unified-library.mjs";
 
 const platform = createPlatform();
 document.body.dataset.runtime = platform.desktop ? "desktop" : "browser";

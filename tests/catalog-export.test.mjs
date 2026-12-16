@@ -372,3 +372,56 @@ test("separately stored Myc families consolidate when existing editable librarie
     1,
   );
 });
+
+test("offline library keeps the core stable and adds unique public references with portable attribution", async () => {
+  const { COMMON_FEATURE_LIBRARY: bundled } = await import("../viewer/unified-library.mjs");
+  const { features } = bundled;
+  assert.equal(bundled.id, catalog.id);
+  assert.deepEqual(features.slice(0, catalog.features.length), catalog.features);
+  assert.equal(features.length, 1064);
+  assert.equal(new Set(features.map(f => f.id)).size, features.length);
+  assert.equal(new Set(features.map(f => f.name.toLowerCase())).size, 388);
+  assert.equal(new Set(features.map(f =>
+    [f.sequence, reverseComplement(f.sequence)].sort()[0])).size, features.length);
+  for (const entry of features.slice(catalog.features.length)) {
+    const p = entry.provenance;
+    assert.equal(p.kind, "GenoLIB S4 · CC BY 4.0");
+    assert.equal(p.sourceURL, "https://doi.org/10.1093/nar/gkv272");
+    assert.match(p.location, /^SO:\d{7}$/);
+    assert.equal(p.sequenceSha256, sha(entry.sequence));
+    assert.equal(p.recordSha256, "53b6256d334e6206f15daddda1cef7a6b9e293e4278ad36664963b1422971b95");
+    assert.equal(entry.id, "genolib-" + p.recordName);
+    assert.ok(entry.qualifiers.note.includes("https://creativecommons.org/licenses/by/4.0/"));
+  }
+  const data = serializeLibrary(bundled);
+  assert.doesNotMatch(data, /standardCommonFeatures|User-selected local feature file/i);
+  assert.deepEqual(parseLibrary(data), cleanLibrary(bundled));
+  const csv = parseLibrary(libraryCsv(bundled), "public.csv");
+  assert.deepEqual(csv.features.map(f => f.provenance), features.map(f => f.provenance));
+});
+
+test("combined browser merges equivalent rows without modifying sources or imposing a single-file limit", async () => {
+  const { COMMON_FEATURE_LIBRARY: bundled, browseLibraries, libraryEntries } = await import("../viewer/unified-library.mjs");
+  const sample = bundled.features.at(-1);
+  const local = {
+    id: "local", name: "Private collection",
+    features: [
+      {...sample, id:"repeat", name:" " + sample.name.toUpperCase() + " "},
+      ...Array.from({length:1334}, (_,i) => ({
+        id: "example-" + i, name: "Local row " + i, sequence:"TAGC", type:"misc_feature",
+        color:"#333333", directional:true, qualifiers:{},
+      })),
+    ],
+  };
+  const original = JSON.stringify([bundled, local]);
+  const rows = browseLibraries([bundled, local]);
+  assert.equal(rows.length, bundled.features.length + 1334);
+  assert.deepEqual([...rows.find(r => r.entry === sample).sources], [bundled.name, local.name]);
+  assert.equal(rows.at(-1).index, 1334);
+  assert.equal(libraryEntries(local, "LOCAL ROW 1333")[0].index, 1334);
+  assert.equal(libraryEntries(bundled, sample.provenance.recordName).at(-1).entry, sample);
+  assert.equal(browseLibraries([bundled, local], "nothing-here-xyz").length, 0);
+  assert.equal(JSON.stringify([bundled, local]), original);
+  assert.equal(browseLibraries([bundled, local], "Local row", sample.category).length, 0);
+  assert.equal(browseLibraries([local]).length, local.features.length);
+});

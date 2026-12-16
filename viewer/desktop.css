@@ -3318,3 +3318,78 @@ input.map-name-editor { max-width:none; min-width:0; }
 .floating-dialog > .dialog-resize-handle:hover { color:var(--accent); }
 #ai-settings-dialog.floating-dialog .modal-footer { padding-right:36px; }
 .assembly-product-settings > .wf-controls { padding:0; margin:12px 0 0; border:0; background:transparent; }
+
+/* Keep the catalog and its controls in view, even for large local imports. */
+.library-browse-bar, .library-pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.library-browse-bar {
+  margin: 12px 0 8px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.library-browser {
+  max-height: clamp(240px, 43vh, 580px);
+  overflow: auto;
+  overscroll-behavior: auto;
+}
+.library-browser .data-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-soft);
+}
+.library-browser td, .library-browser .table-sequence {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.library-browser td:first-child { min-width: 130px; }
+.library-browser td:last-child { min-width: 110px; }
+.wf-pane[data-workflow="library"] #wf-error:empty { display: none; }
+.library-tools { container-type: inline-size; }
+.library-tools .library-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  margin: 12px 0 8px;
+}
+.library-filters > label { max-width: none; }
+.wf-pane .library-filters :is(select, input:not([type="checkbox"])) {
+  height: 34px;
+  box-sizing: border-box;
+}
+@container (max-width: 830px) {
+  .library-tools .library-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .library-filters > label:first-child { grid-column: 1 / -1; }
+}
+@container (max-width: 480px) {
+  .library-tools .library-filters { grid-template-columns: minmax(0, 1fr); }
+}
+.library-options, .library-guidance, .library-manage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+}
+.library-options { grid-column: 1 / -1; }
+.library-options > .button { margin-left: auto; }
+.library-options .check-label {
+  white-space: normal;
+  line-height: 1.45;
+  flex: 0 1 auto;
+}
+.library-options .check-label input { width: 14px; height: 14px; flex-shrink: 0; }
+.library-guidance { margin: 6px 0; }
+.library-guidance details[open] { flex-basis: 100%; }
+.library-guidance summary { cursor: pointer; }
+.library-guidance .analysis-note, .library-manage .analysis-note {
+  padding: 2px 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.library-manage { align-items: end; gap: 8px; }
+.library-manage > label { flex: 1 1 220px; max-width: 400px; }
+.library-manage .analysis-note { flex: 1 1 320px; }

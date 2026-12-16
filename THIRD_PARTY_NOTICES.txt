@@ -7,6 +7,12 @@ This inventory covers Cargo.lock, including optional/build/test dependencies.
 Data and references:
 - Public feature records: INSDC access/use policy https://www.insdc.org/policy/
   Attribution, accession versions and hashes: data/common-features/ and each entry.
+- GenoLIB, Supplemental File S4. Adames NR, Wilson ML, Fang G, Lux MW,
+  Glick BS and Peccoud J (2015). Nucleic Acids Research 43, 4823-4832.
+  https://doi.org/10.1093/nar/gkv272
+  Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+  PlasmidCraft selected a subset, normalized labels and types, removed
+  duplicate references and added source identifiers and checksums.
 - Enzyme factual tables: NEB and Thermo Fisher primary sources credited in
   data/restriction-enzymes/README.md and vendor-facts.json. Trademarks identify
   suppliers and do not imply endorsement. No proprietary feature database ships.

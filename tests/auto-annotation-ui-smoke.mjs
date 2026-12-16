@@ -83,6 +83,7 @@ try {
     4,
   );
   checks++;
+  assert.equal(await page.locator("#auto-annotation-library").inputValue(), "all");
   await preview("first");
   assert.equal(await page.locator("#library-matches tbody tr").count(), 2);
   assert.equal(await page.locator("[data-library-match]:disabled").count(), 1);

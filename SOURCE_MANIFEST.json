@@ -47,8 +47,12 @@
       "sha256": "fcdf33f8e8c9b0c658b1f179801b880dcc4a992914b531b6d77fd07dc054526e"
     },
     {
+      "path": "data/common-features/genolib-families.json",
+      "sha256": "889a718d2382a8eab0eeefab96e503b440c794f5ff244c44c91a55e1857e0c73"
+    },
+    {
       "path": "data/common-features/README.md",
-      "sha256": "5c3f68702ab0bc1e6fccb6f9c239d9601a7dc30b470939ad1aaae93dc4d61b17"
+      "sha256": "a85feead57a57f340456363deec009f2bb96faa9fafdf6412b77420e24f4db21"
     },
     {
       "path": "data/common-features/source-records/AF025846.1.gb",
@@ -144,7 +148,7 @@
     },
     {
       "path": "docs/FEATURE_CATALOG_AND_EXCHANGE.md",
-      "sha256": "55dee56d96c3162d9604fc4b9837ff387825b869d2a58ea069ad4afde56996e9"
+      "sha256": "2228a16f45c180e60dc56cea1d5e84fb00de184534354e70f5f3ef0426961088"
     },
     {
       "path": "docs/GETTING_STARTED.md",
@@ -188,7 +192,7 @@
     },
     {
       "path": "docs/WORKFLOWS.md",
-      "sha256": "df65a0ee13e3d9c1cd01be812f0c8f98cc2146c0d7af7af6250d3d945b973ab5"
+      "sha256": "aba8bd6dabeb8145eb18cf275c9da24fa76d533ccec0f784811f77970df326db"
     },
     {
       "path": "examples/pET-21b(+).dna",
@@ -196,7 +200,7 @@
     },
     {
       "path": "Launch PlasmidCraft.command",
-      "sha256": "7f4cb989e54ca925d00ab57287d3406acf80b09f5df84f0dc67b9a3d233f4d52"
+      "sha256": "c082674c83e6255b4534e600f77681a1b20e9430f693eb4c44394473a73db6b8"
     },
     {
       "path": "LICENSE",
@@ -216,7 +220,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "ac439ffd2ece69d0b0612d68f005903e7a77a23dd4d033c73f7b58768a693b29"
+      "sha256": "8e686037935e1d84f3fc0407611a8332d4d08af339fd3ec166c6e543b0271bbf"
     },
     {
       "path": "RELEASE_NOTES.md",
@@ -263,6 +267,10 @@
       "sha256": "7c8c8e3d75500e42a4939ff7b60440573f1efe49048b5b388352690a1d56ed9a"
     },
     {
+      "path": "scripts/import-genolib.py",
+      "sha256": "01effee4891fd1a0d3a3178ccd0e3991aa5f18e22f874aec4c324f3d73441e32"
+    },
+    {
       "path": "scripts/prepare-release.mjs",
       "sha256": "706df027641e6c8beb5a493f201960c8217c5bdd4836f648b62130cb405088a2"
     },
@@ -276,7 +284,7 @@
     },
     {
       "path": "scripts/third-party-notices.py",
-      "sha256": "92b26663282eb0713123efdec7f44a0f8787faf6c54cb5d5c03ff7ec9350a3a6"
+      "sha256": "a4025f65b69b57aab4082d29ab608fd0ead98862329d5032382b3e7d5301cdd5"
     },
     {
       "path": "scripts/update-default-example.mjs",
@@ -540,7 +548,7 @@
     },
     {
       "path": "tests/auto-annotation-ui-smoke.mjs",
-      "sha256": "19322f3ceaf4935908fb834c0d59c0b34feb2cf38e94f46591f583251f884688"
+      "sha256": "ef3ffeb6fa41a524b8158aa5e2b3e3704279fb5dda3456eb8fa6ec4c0db59fa0"
     },
     {
       "path": "tests/biopython-codon.py",
@@ -568,11 +576,11 @@
     },
     {
       "path": "tests/catalog-export-ui-smoke.mjs",
-      "sha256": "af8458207af11e1bdf2550160a61e401e17ddf3890d6824d2ab26bb8b23eb639"
+      "sha256": "0a0d30f8a4b0474cf2c971ab2b1b4f03a235d5f2c22cd763877b79b1eabcf4c9"
     },
     {
       "path": "tests/catalog-export.test.mjs",
-      "sha256": "7df4cf789fcc3fef12e91f8c3e4aa1b9098fc0f0207d9745cb4ef38fc04b6721"
+      "sha256": "b041acc6f2e31716591548db0d7a8ee32ec44191a17f6e861f2eb76ae48c7ab5"
     },
     {
       "path": "tests/cds-translation-ui-smoke.mjs",
@@ -784,7 +792,7 @@
     },
     {
       "path": "tests/refinement-ui-smoke.mjs",
-      "sha256": "3d4aacc62e8d1386fc4b2018451a7fa09b8edc31655db1e1d8f6b7a3632310c0"
+      "sha256": "9a9c8e883c1e6d27b7995ad9c4ea639ee44768f9810be87a0d6a070b898c362f"
     },
     {
       "path": "tests/rename-plasmid-ui-smoke.mjs",
@@ -880,7 +888,7 @@
     },
     {
       "path": "THIRD_PARTY_NOTICES.txt",
-      "sha256": "aa2011f6318e8603a9902940d851bbb574fad013c8555615d4413e91e1503554"
+      "sha256": "eac32860702e41932042a07d793b8519dda432a7e40f35ebe9b56fe8a99668b8"
     },
     {
       "path": "viewer/ai-compute-engine.mjs",
@@ -936,7 +944,7 @@
     },
     {
       "path": "viewer/app.mjs",
-      "sha256": "c9ed0afc4dfefaaea823e01dd25de445eb30dab0e7da18d9d17388f2f4dd9a42"
+      "sha256": "97f69650bcd779d82f812b004e14d963771ff2adafa9344b27e124fb8f9218c3"
     },
     {
       "path": "viewer/assembly-source.mjs",
@@ -1000,7 +1008,7 @@
     },
     {
       "path": "viewer/desktop.css",
-      "sha256": "237493cd25b7953db9d6da9b3be091745608afeeda95597ec6f5c533c4167aa1"
+      "sha256": "fb8adc3a89a14c4804fcffbe36c49f74826b9bff7128cae162821aac9c4ec8b8"
     },
     {
       "path": "viewer/dna-ends.mjs",
@@ -1043,12 +1051,16 @@
       "sha256": "4188b9189420a6289ffdf988685d80010914913395e950dd14fa8c4944ee2532"
     },
     {
+      "path": "viewer/genolib-data.mjs",
+      "sha256": "c4363985b1e3826b2eaefea63e080aa798fda1d0927b4792f9f94b5871f36f9c"
+    },
+    {
       "path": "viewer/help-catalog.mjs",
       "sha256": "185d97a7c459134f9c4d5e2e394dcf45422506abd84af2e2cb3b3bd64bdeb544"
     },
     {
       "path": "viewer/help-content.mjs",
-      "sha256": "d4c236185472f4285b91c799b8d1ebe67d04ef3f38e14e63fb7636e0d19c0d5b"
+      "sha256": "8ef0eca63c6773c7af5f652accac78782d7ff40c55a8058079216b3ebe3b1e8f"
     },
     {
       "path": "viewer/help-markdown.mjs",
@@ -1207,6 +1219,10 @@
       "sha256": "fd1a9dda5e41716ddad177263d539a837ce5e60ebd323c05cd88e8888ae0afb5"
     },
     {
+      "path": "viewer/unified-library.mjs",
+      "sha256": "36c685841f4e181cb16d8ee1dbeb8fdb687e3744eaafca7860bed3573a4e1b4a"
+    },
+    {
       "path": "viewer/vendor/quickjs.mjs",
       "sha256": "e3d2aae847ced8b80b9bcdd6f895433b1dea4919976554545aa0c438d38c6e48"
     },
@@ -1216,7 +1232,7 @@
     },
     {
       "path": "viewer/workbench-ui.mjs",
-      "sha256": "3d77286acb7c111244f61ac6cdf2b8e78c3133e0be1c2dc8a1ee5daba3954d51"
+      "sha256": "3be6466095ca19be3e52b164d2c6f10f929a255ec22f72e39c6167112fa88e08"
     },
     {
       "path": "viewer/workflow-common.mjs",

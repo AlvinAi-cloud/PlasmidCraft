@@ -25,7 +25,9 @@ import { WholeAlignmentUI } from "./whole-alignment-ui.mjs";
 import { cloningDraft, parseCloningDraft } from "./cloning-draft.mjs";
 import { parseLigationMatrix } from "./cloning-optimization.mjs";
 import { ReadAssemblyUI } from "./read-assembly-ui.mjs";
-import { COMMON_FEATURE_LIBRARY } from "./common-features.mjs";
+import {
+  COMMON_FEATURE_LIBRARY, LIBRARY_PAGE_SIZE, browseLibraries, libraryEntries,
+} from "./unified-library.mjs";
 import { digestForAssembly, goldenGateFragments } from "./assembly.mjs";
 
 const $ = (selector) => document.querySelector(selector);
@@ -89,7 +91,7 @@ class Workbench {
     this.reportKeys = new WeakMap();
     this.reportSources = new WeakMap();
     if (shared) {
-      for (const key of ["libraries", "libraryUndo", "storageError", "librariesUnsaved", "libraryId"]) {
+      for (const key of ["libraries", "libraryUndo", "storageError", "librariesUnsaved", "libraryId", "librarySearchAll"]) {
         Object.defineProperty(this, key, {
           get: () => shared[key], set: (value) => { shared[key] = value; },
         });
@@ -140,7 +142,16 @@ class Workbench {
       description: "",
     };
     this.libraryPreview = null;
-    this.librarySearchAll = false;
+    this.libraryPage = 0;
+    if (!shared) {
+      // Existing profiles see their saved imports automatically. Remember an
+      // explicit scope separately from the active library used for editing.
+      this.librarySearchAll = this.libraries.some(l => l.features.length > 0);
+      try {
+        const scope = localStorage.getItem(STORAGE + ".scope");
+        if (scope === "active" || scope === "all") this.librarySearchAll = scope === "all";
+      } catch {}
+    }
     this.libraryAllowCloseMatches = true;
     this.primerMode = "list";
     this.primerPurpose = "pcr";
@@ -376,6 +387,7 @@ class Workbench {
     this.libraryAllowCloseMatches = allowCloseMatches;
     if (this.pending)
       throw new Error("Finish or cancel the current analysis first.");
+    this.libraryPage = 0;
     this.librarySearchAll = libraryId === "all";
     if (!this.librarySearchAll) {
       if (
@@ -395,33 +407,47 @@ class Workbench {
       .querySelector("#wf-result")
       ?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
-  filteredLibraryEntries(library = this.library()) {
-    const text = this.libraryFilter.toLowerCase();
-    return library.features
-      .map((entry, index) => ({ entry, index }))
-      .filter(
-        ({ entry }) =>
-          (!this.libraryCategory || entry.category === this.libraryCategory) &&
-          (!text ||
-            [
-              entry.name,
-              entry.description,
-              entry.type,
-              entry.provenance?.accession,
-              entry.provenance?.peptide,
-            ]
-              .filter(Boolean)
-              .join(" ")
-              .toLowerCase()
-              .includes(text)),
-      );
+  libraryScope() {
+    return this.librarySearchAll ? [COMMON_FEATURE_LIBRARY, ...this.libraries] : [this.library()];
   }
-  libraryRows(library = this.library()) {
-    const builtin = library.id === COMMON_FEATURE_LIBRARY.id;
-    return this.filteredLibraryEntries(library)
+  libraryTable() {
+    const all = this.librarySearchAll;
+    const libraries = this.libraryScope();
+    const entries = browseLibraries(libraries);
+    const filtered = this.libraryFilter.trim() || this.libraryCategory
+      ? browseLibraries(libraries, this.libraryFilter, this.libraryCategory)
+      : entries;
+    const count = filtered.length;
+    const lastPage = Math.max(0, Math.ceil(count / LIBRARY_PAGE_SIZE) - 1);
+    this.libraryPage = Math.min(lastPage, Math.max(0, this.libraryPage));
+    const start = this.libraryPage * LIBRARY_PAGE_SIZE;
+    const rows = filtered.slice(start, start + LIBRARY_PAGE_SIZE);
+    const label = all ? "All libraries" : escape(this.library().name);
+    const pager = lastPage ? `<div class="library-pages">
+      ${button("Previous", "library-previous", this.libraryPage ? "" : "disabled")}
+      <span>${start + 1}–${start + rows.length}</span>
+      ${button("Next", "library-next", this.libraryPage < lastPage ? "" : "disabled")}
+    </div>` : "";
+    return `<div class="library-browse-bar"><span id="library-entry-count" role="status">
+      <strong>${label}</strong> · ${count} of ${entries.length} entries
+    </span>${pager}</div>
+    <div class="data-card wf-scroll library-browser">
+      <table class="data-table" id="library-entries">
+        <thead><tr><th>Name</th><th>Type</th><th>Pattern</th><th>${all ? "Sources" : "Actions"}</th></tr></thead>
+        <tbody>${this.libraryRows(rows)}</tbody>
+      </table>
+      ${count ? "" : '<p class="analysis-note">No entries to show. Try another library or clear the filters.</p>'}
+    </div>`;
+  }
+  updateLibraryTable() {
+    const table = $("#library-table");
+    if (table) table.innerHTML = this.libraryTable();
+  }
+  libraryRows(rows) {
+    return rows
       .map(
-        ({ entry, index }) =>
-          `<tr><td>${escape(entry.name)}<br><small>${escape(entry.category || "")}</small></td><td>${escape(entry.type)}</td><td class="mono">${entry.sequence.length} nt${entry.alternateSequences?.length ? ` · ${entry.alternateSequences.length + 1} DNA patterns` : ""} · ${escape(entry.sequence.slice(0, 35))}${entry.sequence.length > 35 ? "…" : ""}<details><summary>Pattern and provenance</summary><p class="table-sequence">${[entry.sequence, ...(entry.alternateSequences || [])].map(escape).join("<br>")}</p><p>${escape(entry.description)}</p>${entry.provenance ? `<p>${escape(entry.provenance.kind)} · ${escape(entry.provenance.accession || entry.provenance.peptide || "")} · ${escape(entry.provenance.location || "")}</p>${entry.provenance.sourceURL ? `<a href="${escape(entry.provenance.sourceURL)}" target="_blank" rel="noreferrer">Source record / motif reference</a>` : ""}` : ""}</details></td><td>${builtin ? "Bundled reference" : button("Edit", "library-edit", `data-index="${index}"`) + button("Remove", "library-remove", `data-index="${index}"`)}</td></tr>`,
+        ({ entry, index, library, sources }) =>
+          `<tr><td>${escape(entry.name)}${entry.provenance?.kind?.startsWith("GenoLIB S4") && entry.provenance.recordName && entry.provenance.recordName.replaceAll("_", " ") !== entry.name ? `<br><small>${escape(entry.provenance.recordName.replaceAll("_", " "))}</small>` : ""}<br><small>${escape(entry.category || "")}</small></td><td>${escape(entry.type)}</td><td class="mono">${entry.sequence.length} nt${entry.alternateSequences?.length ? ` · ${entry.alternateSequences.length + 1} DNA patterns` : ""} · ${escape(entry.sequence.slice(0, 35))}${entry.sequence.length > 35 ? "…" : ""}<details><summary>Pattern and provenance</summary><p class="table-sequence">${[entry.sequence, ...(entry.alternateSequences || [])].map(escape).join("<br>")}</p><p>${escape(entry.description)}</p>${entry.provenance ? `<p>${escape(entry.provenance.kind)} · ${escape(entry.provenance.accession || entry.provenance.peptide || entry.provenance.recordName || "")} · ${escape(entry.provenance.location || "")}</p>${entry.provenance.sourceURL ? `<a href="${escape(entry.provenance.sourceURL)}" target="_blank" rel="noreferrer">Source record / motif reference</a>` : ""}` : ""}</details></td><td>${sources ? [...sources].map(escape).join("<br>") : library.id === COMMON_FEATURE_LIBRARY.id ? "Bundled reference" : button("Edit", "library-edit", `data-index="${index}"`) + button("Remove", "library-remove", `data-index="${index}"`)}</td></tr>`,
       )
       .join("");
   }
@@ -453,6 +479,7 @@ class Workbench {
   renderLibrary(doc) {
     const library = this.library(),
       builtin = library.id === COMMON_FEATURE_LIBRARY.id,
+      readOnly = builtin || this.librarySearchAll,
       draft = this.libraryDraft,
       preview =
         this.libraryPreview?.token === recordToken(doc)
@@ -461,19 +488,35 @@ class Workbench {
     return (
       title(
         "Feature libraries",
-        "Bundled public-reference features and your own DNA patterns · preview before annotating",
-        `${button("Undo library change", "library-undo", this.libraryUndo.length ? "" : "disabled")}${button("New library", "library-new")}${button("Remove library", "library-delete", builtin ? "disabled" : "")}${button("Import", "library-import")}${button("Export .pclib", "library-export")}${button("Export CSV", "library-csv")}`,
+        "Search offline references and saved libraries. Review matches before adding annotations.",
+        `${button("Undo library change", "library-undo", this.libraryUndo.length ? "" : "disabled")}${button("New library", "library-new")}${button("Remove library", "library-delete", readOnly ? "disabled" : "")}${button("Import", "library-import")}${button("Export .pclib", "library-export")}${button("Export CSV", "library-csv")}`,
       ) +
       notes(this.storageError ? [this.storageError] : []) +
-      `<div class="wf-controls">${select(
-        "Active library",
-        "library-select",
-        [COMMON_FEATURE_LIBRARY, ...this.libraries].map((l) => [
-          l.id,
-          `${l.name} (${l.features.length})${l.id === COMMON_FEATURE_LIBRARY.id ? " · bundled" : ""}`,
-        ]),
-        this.libraryId,
-      )}${field("Library name", "library-name", library.name, { extra: builtin ? "disabled" : "" })}${button("Rename", "library-rename", builtin ? "disabled" : "")}${button("Find annotation matches", "library-match", this.librarySearchAll || library.features.length ? "" : "disabled")}</div><div class="wf-controls"><label class="check-label"><input type="checkbox" id="library-search-all" ${this.librarySearchAll ? "checked" : ""}>Search all libraries</label><label class="check-label"><input type="checkbox" id="library-close-matches" ${this.libraryAllowCloseMatches ? "checked" : ""}>Find close matches for long elements (≥95% DNA identity)</label>${field("Search features / accession", "library-filter", this.libraryFilter)}${select("Category", "library-category", [["", "All categories"], ...[...new Set((this.librarySearchAll ? [COMMON_FEATURE_LIBRARY, ...this.libraries].flatMap((l) => l.features) : library.features).map((f) => f.category).filter(Boolean))].sort().map((c) => [c, c])], this.libraryCategory)}${builtin ? button("Copy bundled library to edit", "library-copy") : ""}</div><p id="library-entry-count">${this.filteredLibraryEntries(library).length} of ${library.features.length} entries shown. Search/category filters also limit matching; exports contain the full active library.</p>${builtin ? '<p class="analysis-note">Bundled reference variants come from public INSDC/GenBank records, with accession/coordinate provenance. Protein-tag patterns are independently derived from published peptide motifs. Full-pattern sequence evidence does not establish function; review variants, short motifs and reading frame. No runtime download is required.</p>' : ""}<p class="analysis-note">Patterns may use IUPAC codes. Exact patterns are searched on both strands and across circular origins. Optional close matching of coding sequences, origins and other long elements covers the full reference span (at least 90 bases, ≥95% DNA identity, substitutions only); uncertain bases and premature internal CDS stops are rejected. Primers remain exact. Short motifs remain exact. Annotation names are compared without capitalization or repeated whitespace. When the same-name hits overlap at least 80% of the shorter span, they are merged, keeping the longest span; separate copies and opposite strands remain separate. This library is stored in this app profile. Export .pclib for a portable backup. CSV import accepts Name, Feature, Type and Color columns. Import also accepts local .ftrs/.dna or annotated GenBank files, split only above 2,000 entries or 2,000,000 DNA bases per library; unsupported entries are reported. Local imports are not part of the bundled catalog.</p><details class="analysis-note"><summary>Import features from an existing SnapGene installation</summary><p>Choose Import and select a local .ftrs feature list. On macOS, in Finder open Applications, right-click SnapGene → Show Package Contents → Contents → Resources, then locate standardCommonFeatures.ftrs. In the file picker, ⌘⇧G can open /Applications/SnapGene.app/Contents/Resources/. On Windows, search your SnapGene installation folder for .ftrs files. Locations vary by version. Review the import summary, select each imported library part and choose Find annotation matches. Export .pclib for a personal backup. Use only content you are authorized to use; imported vendor lists are local to your profile and are not included in PlasmidCraft releases.</p></details><details class="wf-editor" ${builtin ? "hidden" : "open"}><summary>${draft.id ? "Edit library entry" : "Add a library entry"}</summary><div class="wf-controls">${field("Feature name", "lib-entry-name", draft.name)}${field("Type", "lib-entry-type", draft.type)}${field("Color", "lib-entry-color", draft.color, { type: "color" })}<label class="check-label"><input id="lib-entry-directional" type="checkbox" ${draft.directional ? "checked" : ""}>Directional feature</label></div><label>DNA pattern (4–10,000 bases)<textarea id="lib-entry-sequence" spellcheck="false">${escape(draft.sequence)}</textarea></label><label>Additional DNA patterns (optional, one per line)<textarea id="lib-entry-alternates" spellcheck="false">${escape((draft.alternateSequences || []).join("\n"))}</textarea></label>${field("Description", "lib-entry-description", draft.description)}<div class="wf-actions">${button("Use selected annotation", "library-selection")}${button(draft.id ? "Update entry" : "Add entry", "library-add")}${button("Clear editor", "library-clear")}</div></details><div class="data-card wf-scroll"><table class="data-table" id="library-entries"><thead><tr><th>Name</th><th>Type</th><th>Pattern</th><th>Actions</th></tr></thead><tbody>${this.libraryRows(library)}</tbody></table></div><div id="wf-result">${preview ? `<h3>Annotation preview</h3><p>${preview.result.matches.length} unique match(es) · ${preview.result.duplicatesRemoved || 0} duplicate identifications merged${preview.result.truncated ? " · Result limit reached; narrow the library before applying." : ""}</p><div class="wf-actions">${button("Select new matches", "library-select-new")}${button("Clear selection", "library-select-none")}${button("Review on Map…", "library-review-map", preview.result.matches.some(match => !match.duplicate) ? "" : "disabled", true)}${button("Apply selected annotations", "library-apply")}</div>${this.annotationMatchTables(preview.result.matches)}` : '<p class="analysis-note">Preview matches before adding annotations. Apply supports one-step document undo/redo.</p>'}</div><input type="file" id="library-file-input" accept=".pclib,.json,.csv,.ftrs,.dna,.gb,.gbk,.genbank" hidden>`
+      `<section class="library-tools">
+        <div class="wf-controls library-filters">
+          ${select("Active library", "library-select",
+            [COMMON_FEATURE_LIBRARY, ...this.libraries].map(l => [
+              l.id, `${l.name} (${l.features.length})`,
+            ]), this.libraryId)}
+          ${field("Search features / accession", "library-filter", this.libraryFilter)}
+          ${select("Category", "library-category", [["", "All categories"],
+            ...[...new Set(this.libraryScope().flatMap(l => l.features.map(f => f.category))
+              .filter(Boolean))].sort().map(c => [c, c])], this.libraryCategory)}
+          <div class="library-options">
+            <label class="check-label"><input type="checkbox" id="library-search-all" ${this.librarySearchAll ? "checked" : ""}>Search all libraries</label>
+            <label class="check-label"><input type="checkbox" id="library-close-matches" ${this.libraryAllowCloseMatches ? "checked" : ""}>Include close matches (≥95% identity)</label>
+            ${button("Find annotation matches", "library-match", this.librarySearchAll || library.features.length ? "" : "disabled", true)}
+          </div>
+        </div>
+        <div class="library-manage">
+          ${readOnly ? "" : field("Library name", "library-name", library.name) + button("Rename", "library-rename")}
+          ${builtin ? button("Copy bundled library to edit", "library-copy") : ""}
+          <p class="analysis-note">Filters cover all pages. Export saves ${this.librarySearchAll ? `only <strong>${escape(library.name)}</strong>. Select a library to edit it` : "the full active library"}.</p>
+        </div>
+      </section>
+      <div class="library-guidance">
+      <details class="analysis-note"><summary>About this catalog and matching</summary>
+      <p>Includes ${COMMON_FEATURE_LIBRARY.features.length.toLocaleString("en-US")} offline entries, including distinct variants. Sources include INSDC/GenBank, published peptide motifs and selected GenoLIB S4 records (Adames et al., 2015, CC BY 4.0). See Help for credits. Saved imports stay on this device.</p><p class="analysis-note">Patterns may use IUPAC codes. Exact patterns are searched on both strands and across circular origins. Optional close matching of coding sequences, origins and other long elements covers the full reference span (at least 90 bases, ≥95% DNA identity, substitutions only); uncertain bases and premature internal CDS stops are rejected. Primers remain exact. Short motifs remain exact. Annotation names are compared without capitalization or repeated whitespace. When the same-name hits overlap at least 80% of the shorter span, they are merged, keeping the longest span; separate copies and opposite strands remain separate. This library is stored in this app profile. Export .pclib for a portable backup. CSV import accepts Name, Feature, Type and Color columns. Import also accepts local .ftrs/.dna or annotated GenBank files, split only above 2,000 entries or 2,000,000 DNA bases per library; unsupported entries are reported. Local imports are not part of the bundled catalog.</p></details><details class="analysis-note"><summary>Import features from an existing SnapGene installation</summary><p>Choose Import and select a local .ftrs feature list. On macOS, in Finder open Applications, right-click SnapGene → Show Package Contents → Contents → Resources, then locate standardCommonFeatures.ftrs. In the file picker, ⌘⇧G can open /Applications/SnapGene.app/Contents/Resources/. On Windows, search your SnapGene installation folder for .ftrs files. Locations vary by version. Review the import summary, select each imported library part and choose Find annotation matches. Export .pclib for a personal backup. Use only content you are authorized to use; imported vendor lists are local to your profile and are not included in PlasmidCraft releases.</p></details></div><details class="wf-editor" ${readOnly ? "hidden" : "open"}><summary>${draft.id ? "Edit library entry" : "Add a library entry"}</summary><div class="wf-controls">${field("Feature name", "lib-entry-name", draft.name)}${field("Type", "lib-entry-type", draft.type)}${field("Color", "lib-entry-color", draft.color, { type: "color" })}<label class="check-label"><input id="lib-entry-directional" type="checkbox" ${draft.directional ? "checked" : ""}>Directional feature</label></div><label>DNA pattern (4–10,000 bases)<textarea id="lib-entry-sequence" spellcheck="false">${escape(draft.sequence)}</textarea></label><label>Additional DNA patterns (optional, one per line)<textarea id="lib-entry-alternates" spellcheck="false">${escape((draft.alternateSequences || []).join("\n"))}</textarea></label>${field("Description", "lib-entry-description", draft.description)}<div class="wf-actions">${button("Use selected annotation", "library-selection")}${button(draft.id ? "Update entry" : "Add entry", "library-add")}${button("Clear editor", "library-clear")}</div></details><section id="library-table" aria-label="Library entries">${this.libraryTable()}</section><div id="wf-result">${preview ? `<h3>Annotation preview</h3><p>${preview.result.matches.length} unique match(es) · ${preview.result.duplicatesRemoved || 0} duplicate identifications merged${preview.result.truncated ? " · Result limit reached; narrow the library before applying." : ""}</p><div class="wf-actions">${button("Select new matches", "library-select-new")}${button("Clear selection", "library-select-none")}${button("Review on Map…", "library-review-map", preview.result.matches.some(match => !match.duplicate) ? "" : "disabled", true)}${button("Apply selected annotations", "library-apply")}</div>${this.annotationMatchTables(preview.result.matches)}` : '<p class="analysis-note">Preview matches before adding annotations. Apply supports one-step document undo/redo.</p>'}</div><input type="file" id="library-file-input" accept=".pclib,.json,.csv,.ftrs,.dna,.gb,.gbk,.genbank" hidden>`
     );
   }
   primerConditions() {
@@ -1010,11 +1053,11 @@ class Workbench {
         target.id === "library-filter" ? "libraryFilter" : "libraryCategory"
       ] = target.value;
       this.clearResult("library");
-      const rows = $("#library-entries tbody");
-      if (rows) rows.innerHTML = this.libraryRows();
-      const count = $("#library-entry-count");
-      if (count)
-        count.textContent = `${this.filteredLibraryEntries().length} of ${this.library().features.length} entries shown. Search/category filters also limit matching; exports contain the full active library.`;
+      this.libraryPage = 0;
+      this.libraryPreview = null;
+      this.updateLibraryTable();
+      const result = $("#wf-result");
+      if (result) result.innerHTML = "";
       return true;
     }
     if (target.id === "lib-entry-alternates") {
@@ -1224,11 +1267,17 @@ class Workbench {
     }
     if (target.id === "library-search-all") {
       this.librarySearchAll = target.checked;
+      this.libraryPage = 0;
+      this.libraryCategory = "";
+      try { localStorage.setItem(STORAGE + ".scope", target.checked ? "all" : "active"); } catch {}
       this.libraryPreview = null;
       this.refresh();
     }
     if (target.id === "library-select") {
       this.libraryId = target.value;
+      this.libraryPage = 0;
+      this.librarySearchAll = false;
+      try { localStorage.setItem(STORAGE + ".scope", "active"); } catch {}
       this.libraryFilter = "";
       this.libraryCategory = "";
       try {
@@ -1353,6 +1402,9 @@ class Workbench {
       added = imported.libraries.map((l) => ({ ...l, id: uid() }));
     this.libraries.push(...added);
     this.libraryId = added[0].id;
+    this.librarySearchAll = false;
+    this.libraryPage = 0;
+    try { localStorage.setItem(STORAGE + ".scope", "all"); } catch {}
     this.libraryFilter = "";
     this.libraryCategory = "";
     this.libraryPreview = null;
@@ -1697,7 +1749,7 @@ class Workbench {
       index = Number(target.dataset.index),
       library = this.library();
     if (
-      library.id === COMMON_FEATURE_LIBRARY.id &&
+      (this.librarySearchAll || library.id === COMMON_FEATURE_LIBRARY.id) &&
       [
         "library-delete",
         "library-rename",
@@ -1707,6 +1759,11 @@ class Workbench {
       ].includes(action)
     )
       throw new Error("Copy the bundled library before editing it.");
+    if (action === "library-next" || action === "library-previous") {
+      this.libraryPage += action === "library-next" ? 1 : -1;
+      this.updateLibraryTable();
+      return;
+    }
     if (action === "library-copy") {
       if (this.libraries.length >= 20)
         throw new Error("The workspace supports up to 20 user libraries.");
@@ -1718,6 +1775,8 @@ class Workbench {
         };
       this.libraries.push(copy);
       this.libraryId = copy.id;
+      this.librarySearchAll = false;
+      this.libraryPage = 0;
       this.persistLibraries(before);
       this.libraryPreview = null;
       this.refresh();
@@ -1732,6 +1791,8 @@ class Workbench {
         };
       this.libraries.push(added);
       this.libraryId = added.id;
+      this.librarySearchAll = false;
+      this.libraryPage = 0;
       this.persistLibraries(before);
       this.libraryPreview = null;
       this.refresh();
@@ -1837,13 +1898,9 @@ class Workbench {
       this.libraryPreview = null;
       this.refresh();
     } else if (action === "library-match") {
-      const libraries = (
-        this.librarySearchAll
-          ? [COMMON_FEATURE_LIBRARY, ...this.libraries]
-          : [library]
-      ).map((l) => ({
+      const libraries = this.libraryScope().map((l) => ({
         ...l,
-        features: this.filteredLibraryEntries(l).map((x) => x.entry),
+        features: libraryEntries(l, this.libraryFilter, this.libraryCategory).map(x => x.entry),
       }));
       const result = await this.job("libraries", [
         publicRecord(doc),

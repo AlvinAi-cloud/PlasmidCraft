@@ -8,7 +8,7 @@ Use **Help → Load Workflow Examples** to open six entirely synthetic tutorial 
 
 ## Feature libraries and automatic annotation
 
-The feature-library tool opens the public **Common plasmid features** catalog by default. Search/category filters limit matching; use **Copy bundled library to edit** or select an editable user library. The [catalog guide](FEATURE_CATALOG_AND_EXCHANGE.md) describes public sources, local SnapGene .ftrs import and .dna export. The **AI** menu offers opt-in design assistance; see [AI guide](AI_ASSISTANT.md).
+The feature-library tool includes **Common plasmid features** with 1,064 offline reference entries. **Search all libraries** combines saved imports with the built-in catalog. Search and category filters apply across all pages. Choose **Copy bundled library to edit** or select an editable user library. The [catalog guide](FEATURE_CATALOG_AND_EXCHANGE.md) describes public sources, local SnapGene .ftrs import and .dna export. The **AI** menu offers opt-in design assistance; see [AI guide](AI_ASSISTANT.md).
 
 1. On **Tutorial template**, select **Demonstration CDS** in the inspector.
 2. Open **Tools → Feature Libraries**. Select **My feature library**, then click **Use selected annotation** and **Add entry**.

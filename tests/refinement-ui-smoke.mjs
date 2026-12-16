@@ -188,6 +188,9 @@ try {
     .selectOption({ label: "My feature library (0)" });
   await page.locator("#library-search-all").check();
   await page.locator("#library-filter").fill("Shared motif");
+  assert.equal(await page.locator("#library-entries tbody tr").count(), 2);
+  assert.match(await page.locator("#library-entries").textContent(), /Library A.*Library B/s);
+  assert.equal(await page.locator("#lib-entry-name").isVisible(), false);
   await page.locator('[data-wf-action="library-match"]').click();
   await page.locator("#library-matches tbody tr").waitFor();
   assert.equal(await page.locator("#library-matches tbody tr").count(), 1);
