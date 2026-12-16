@@ -1,6 +1,6 @@
 {
   "product": "PlasmidCraft",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "files": [
     {
       "path": ".gitattributes",
@@ -132,7 +132,7 @@
     },
     {
       "path": "docs/AI_ASSISTANT.md",
-      "sha256": "75d69c550a436b9b3860d8d3164efc711f7e7220d7e3f80cc71ffb2f10d4a6c6"
+      "sha256": "fb482ec7040c9710c590df1f65c1d34021c966bd4b9bdd436ea1323a323489aa"
     },
     {
       "path": "docs/CLONING_DESIGN.md",
@@ -156,7 +156,7 @@
     },
     {
       "path": "docs/INSTALLING.md",
-      "sha256": "e81a9232c25b25d167ef7b51c161cb1b9f1cacbedb9da6b3f02d5f47d2d158f6"
+      "sha256": "ceb82463f8a9c525e956d1196e964ef749dbed3b2361c9008ce3cbb012b1822a"
     },
     {
       "path": "docs/MUTAGENESIS.md",
@@ -168,7 +168,7 @@
     },
     {
       "path": "docs/RELEASE.md",
-      "sha256": "afd626355f110614f7fa49c591e1e3b04734f836a97964ada27bf44759bb6723"
+      "sha256": "de121211e6d8c4b0457438bdfce9cf3808e52493715695f3b7a5d1b0bf34b186"
     },
     {
       "path": "docs/screenshots/0.6/figure.png",
@@ -188,7 +188,7 @@
     },
     {
       "path": "docs/VALIDATION.md",
-      "sha256": "64f693c22e89c2661d3c7467ec2a8c561f83d912c83535df2cee8968206f6c4c"
+      "sha256": "e48ffe2e17a7923bbfdc73a896ed64d9dd514f8615542eb6fce353ea526a27e4"
     },
     {
       "path": "docs/WORKFLOWS.md",
@@ -208,7 +208,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "1d25ea955807b95e4c11aa573b943a5b66656f2abb5aa3ea539d4b7f6d21b56b"
+      "sha256": "6bda230c7ba739ac4a5bc57f7221e816129aec24605e5fec6cf833258165ec92"
     },
     {
       "path": "pnpm-lock.yaml",
@@ -216,15 +216,15 @@
     },
     {
       "path": "PRIVACY.md",
-      "sha256": "169c84f168ed6df07f45acfcadd310fa20545fdfe8c88f0469ed2a3b77be4f30"
+      "sha256": "60d58860353585430bd42e06a1fa68571001083ed194098786fc7ad607df58c3"
     },
     {
       "path": "README.md",
-      "sha256": "8e686037935e1d84f3fc0407611a8332d4d08af339fd3ec166c6e543b0271bbf"
+      "sha256": "25013a4d08eccacd5e76b9f466396d0bf3979758106eee665b25a6f57932f279"
     },
     {
       "path": "RELEASE_NOTES.md",
-      "sha256": "ecdf1135fdd2ef959d75aab881778f75abbc183d47bc2da261dd23ad31973b7b"
+      "sha256": "f230099e0f7b952062990b33d15d8cfbcc5265dc682c3688c4920e6dbcbe64b4"
     },
     {
       "path": "scripts/benchmark-editor.mjs",
@@ -296,7 +296,7 @@
     },
     {
       "path": "SECURITY.md",
-      "sha256": "337f2cb00885be1117e69dfb4f506f96dc703eb19b91e655bf9444660d2da012"
+      "sha256": "379104c5fffab8182777833303680424d22d83199556207e0083e468ceffa74d"
     },
     {
       "path": "src-tauri/build.rs",
@@ -308,11 +308,11 @@
     },
     {
       "path": "src-tauri/Cargo.lock",
-      "sha256": "e33e69054f6476ba2b64e92f17b8f7925976335a76496b1c7f680f843208a8a1"
+      "sha256": "7cc55fab42b9f40e848b6165cc4c43a34bd52f9764de920d203dee7460ab70f7"
     },
     {
       "path": "src-tauri/Cargo.toml",
-      "sha256": "6f640224246faa39c662af298aa6a2fc9ec6b22d9a57828999c8868220493754"
+      "sha256": "6b8b49d8fbf7f5b6d262991fe7ddf8c070eb623b40294a70d7d625c091f6328f"
     },
     {
       "path": "src-tauri/file-associations/Info.plist",
@@ -460,11 +460,11 @@
     },
     {
       "path": "src-tauri/src/updates.rs",
-      "sha256": "43b19b77f677e19f1edf59069cab7e3348fc536e6aec87e41945509a6e73cee7"
+      "sha256": "4f498c9ddc4952256317055ebfdd1ce9a1023b311d04f9d39d26a60e8053508b"
     },
     {
       "path": "src-tauri/tauri.conf.json",
-      "sha256": "48466aefcf7e074bdeddfea8906b3b2e33c8aebd2d2ed3740d9b3c8c00b3b4ab"
+      "sha256": "2efeda9d3102c5d3b6ab878eb3c5b712f9343596a9c4a14bee1d37930076cf51"
     },
     {
       "path": "src-tauri/tauri.preview.conf.json",
@@ -944,7 +944,7 @@
     },
     {
       "path": "viewer/app.mjs",
-      "sha256": "97f69650bcd779d82f812b004e14d963771ff2adafa9344b27e124fb8f9218c3"
+      "sha256": "db7418cca96d70a197ae9998cc9d121c2c2d9ab30c9d26b2b1edb961a15fb44a"
     },
     {
       "path": "viewer/assembly-source.mjs",
@@ -1060,7 +1060,7 @@
     },
     {
       "path": "viewer/help-content.mjs",
-      "sha256": "8ef0eca63c6773c7af5f652accac78782d7ff40c55a8058079216b3ebe3b1e8f"
+      "sha256": "7bd6d727a9a19403f72f8571a3d483d7bf70b535c53c94b2914d5faff6197547"
     },
     {
       "path": "viewer/help-markdown.mjs",
@@ -1076,7 +1076,7 @@
     },
     {
       "path": "viewer/index.html",
-      "sha256": "45d288d328f50b012e55c1e11b63e1f45be2667ef89cacbd85e593b8ab079b38"
+      "sha256": "51d785c680a24ef05e4f1790b649eec6d049e1a5c3a35077cfa6e455d552022e"
     },
     {
       "path": "viewer/library.mjs",

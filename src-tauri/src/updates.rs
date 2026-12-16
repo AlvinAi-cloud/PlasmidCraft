@@ -137,7 +137,7 @@ mod tests {
     fn published_zero_series_and_future_releases_keep_chronological_order() {
         let versions = [
             "0.3.0", "0.31.0", "0.4.0", "0.41.0", "0.42.0", "0.5.0", "0.5.1", "0.51.0", "0.6.0",
-            "1.0.0",
+            "0.6.1", "1.0.0",
         ];
         for pair in versions.windows(2) {
             assert!(

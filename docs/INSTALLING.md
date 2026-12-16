@@ -2,7 +2,7 @@
 
 Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Contact [huiwang.ai@virginia.edu](mailto:huiwang.ai@virginia.edu).
 
-Visit [PlasmidCraft 0.6.0](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.6.0) and choose the file for your system. Save your work and export library backups before changing versions.
+Visit [PlasmidCraft 0.6.1](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.6.1) and choose the file for your system. Save your work and export library backups before changing versions.
 
 | Computer | Package suffix |
 | --- | --- |

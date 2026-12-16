@@ -1,20 +1,18 @@
-# PlasmidCraft 0.6.0
+# PlasmidCraft 0.6.1
 
-Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Contact [huiwang.ai@virginia.edu](mailto:huiwang.ai@virginia.edu).
+**The expanded feature library is available offline from first launch.** Open **Tools → Feature Libraries** to browse 1,064 reference entries across 388 feature names. Different sequence variants can share the same name.
 
-## Highlights
+## What's new
 
-- Reopen a project without creating a competing tab, start a separate copy when needed and detect changes on disk before saving. Save As updates the file shown on the tab.
-- Resume work in each open document with its own selections, view, search and scroll position. Search the workspace with ⌘K or Ctrl+K, return with Back and Forward, and keep independent alignment and assembly drafts.
-- Recover unsaved documents and supported drafts as copies after an interruption. Choose Save, Discard or Cancel on normal close.
-- Inspect a circular origin change, previous revision or generated copy from View → What Changed? or View → Edit History. Everyday views keep their existing space.
-- Use Focus Editor to give maps and sequences more room. Follow map labels with the pointer or keyboard.
-- Choose which features appear on a single-ring Tight map and its figures. Search by name, type or position. Save as **.pcraft** to keep the map style and feature choices when you reopen the project.
-- Preview and export maps as SVG or PNG with adjustable labels, resolution and background. Use adjustable interface size, resizable tables, collapsible Inspector sections and movable panels.
-- Edit and scroll long documents with fewer redraws. Preserve supported GenBank comments and long names during round trips.
-- Switch named AI chats, manage individual retained attachments and review generated documents. Saved conversations are separated by connection.
-- Read the updated offline guides and opt into preview updates under View → Display and Recovery.
+- The built-in catalog adds 996 selected references to the original 68. Each entry includes its source information.
+- **Search all libraries** combines saved imports and built-in entries in one view. Matching entries share a row that lists their sources. Your imported libraries stay on your device.
+- Browse 50 entries per page or search across the full collection by name, source identifier or accession. The controls adapt to smaller windows.
+- **Export .pclib** and **Export CSV** save the entire active library, even with filters applied.
+
+The additional references come from [GenoLIB, Supplemental File S4](https://doi.org/10.1093/nar/gkv272) by Adames et al. (2015), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). PlasmidCraft selected a subset, removed duplicate patterns and standardized labels and categories.
 
 ## Installation
 
-Save your projects and back up libraries. Recovery copies remain local and temporary. Save generated documents individually. Choose the Apple Silicon or Intel DMG, Windows x64 installer or Linux amd64 DEB. Verify downloads against the included checksums. The Mac packages are not notarized and the Windows installer is unsigned. Check **Help → Verification and limitations** for test scope and platform acceptance.
+Save open projects and back up your personal libraries before updating. Choose the Apple Silicon or Intel Mac disk image, Windows x64 installer or Linux amd64 Debian package. See **INSTALLING.md** and **SHA256SUMS.txt** below. The Mac packages are ad hoc signed and have not been notarized. The Windows installer is unsigned.
+
+Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Contact [huiwang.ai@virginia.edu](mailto:huiwang.ai@virginia.edu).

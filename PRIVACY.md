@@ -1,4 +1,4 @@
-# Privacy in PlasmidCraft 0.6
+# Privacy in PlasmidCraft 0.6.1
 
 The desktop app keeps ordinary document work on your computer. Opening a file, editing it and exporting a figure do not contact external services. There is no analytics service or automatic cloud document synchronization. File and folder permissions on this computer still matter, particularly on a shared account.
 

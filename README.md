@@ -1,4 +1,4 @@
-# PlasmidCraft 0.6.0
+# PlasmidCraft 0.6.1
 
 PlasmidCraft is a desktop editor for plasmid maps, DNA and protein sequences. Work locally on macOS, Windows or Linux. Connected AI and online searches are optional.
 
@@ -6,7 +6,13 @@ Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Con
 
 ![PlasmidCraft map and Inspector](docs/screenshots/0.6/map.png)
 
-## What's new in 0.6
+## What's new in 0.6.1
+
+**Tools → Feature Libraries** now includes 1,064 offline reference entries across 388 feature names. The catalog combines the original 68 entries with 996 selected sequence variants from [GenoLIB](https://doi.org/10.1093/nar/gkv272). No import is required.
+
+Use **Search all libraries** to browse your saved imports alongside the built-in catalog. Identical entries share a row with their sources. Filters search all pages. Export saves the full active library. See [Feature libraries](docs/FEATURE_CATALOG_AND_EXCHANGE.md) for details and attribution.
+
+## Highlights from 0.6
 
 - Switch documents without losing your position. Search across open files, annotations, draft tools and commands with ⌘K or Ctrl+K. Back and Forward return to earlier locations.
 - Keep independent alignment and assembly tabs. Hidden drafts remain searchable during the session.
@@ -16,7 +22,7 @@ Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Con
 - Review changes on demand with **View → What Changed?** and **View → Edit History…**. AI results also offer a direct comparison with their source.
 - Keep named assistant conversations separate by connection, inspect what Send will share and remove retained attachments individually.
 
-[Download PlasmidCraft 0.6.0](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.6.0) for macOS, Windows or Linux. See [Getting started](docs/GETTING_STARTED.md), [installation](docs/INSTALLING.md) and [verification](docs/VALIDATION.md).
+[Download PlasmidCraft 0.6.1](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.6.1) for macOS, Windows or Linux. See [Getting started](docs/GETTING_STARTED.md), [installation](docs/INSTALLING.md) and [verification](docs/VALIDATION.md).
 
 ## Features
 
