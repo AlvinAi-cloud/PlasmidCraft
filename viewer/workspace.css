@@ -230,8 +230,10 @@ th[aria-sort=descending] .table-sort:after {content:"↓"; color:var(--accent)}
 .figure-fields label {display:grid;gap:5px;font-size:13px;color:var(--muted);font-weight:600}
 .figure-fields select {background:#fff;color:var(--ink);font-weight:400;min-width:0; padding:5px;border:1px solid var(--line);border-radius:6px;font-size:14px}
 #figure-options .figure-checks {margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));row-gap:12px}
-#modal #figure-options .figure-checks label {display:flex;margin:0;justify-content:flex-start;align-items:center;gap:8px;font-size:14px; color:var(--ink)}
-#modal #figure-options .figure-checks input {width:15px;min-width:15px;flex:none;margin:0;padding:0;height:15px;accent-color:var(--accent)}
+#modal #figure-options :is(.figure-checks,#figure-lettering) label {display:flex;margin:0;justify-content:flex-start;align-items:center;gap:8px;font-size:14px; color:var(--ink)}
+#modal #figure-options :is(.figure-checks,#figure-lettering) input {width:15px;min-width:15px;flex:none;margin:0;padding:0;height:15px;accent-color:var(--accent)}
+#figure-lettering {margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+#figure-lettering span {display:block;margin:4px 0 0 23px;font-size:13px;line-height:1.45;color:var(--muted)}
 #figure-options .analysis-note {margin:12px 0 0;font-size:13px;line-height:1.5}
 
 

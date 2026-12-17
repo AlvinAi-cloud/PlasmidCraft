@@ -1301,12 +1301,14 @@ function ringPath(cx, cy, r, width, start, end, strand = 0) {
   return `M ${xy(point(cx, cy, outer, a))} A ${outer} ${outer} 0 ${large} 1 ${xy(point(cx, cy, outer, b))}${strand === 1 ? ` L ${xy(point(cx, cy, r, end))}` : ""} L ${xy(point(cx, cy, inner, b))} A ${inner} ${inner} 0 ${large} 0 ${xy(point(cx, cy, inner, a))}${strand === -1 ? ` L ${xy(point(cx, cy, r, start))}` : ""} Z`;
 }
 function circularSvg(doc, {exporting=false, features=state.showFeatures, primers=state.showPrimers,
-  enzymes=state.showEnzymes, showLengths=true, tight=state.mapStyle==="tight", layout=null} = {}) {
+  enzymes=state.showEnzymes, showLengths=true, tight=state.mapStyle==="tight", layout=null,
+  outlineLabels=exporting} = {}) {
   const sites = enzymes ? currentMapEnzymes(doc,undefined,true).sites : [];
   const selection = exporting ? null : state.selection;
   if (tight)
     return compactCircularSvg(doc, {
       showFeatures: features,
+      outlineLabels,
       hiddenFeatures: state.tightHidden,
       layout: features ? layout : null,
       showPrimers: primers,
@@ -4248,7 +4250,7 @@ $("#help-button").addEventListener("click", help);
 $("#about-button").addEventListener("click", () =>
   modal(
     "PlasmidCraft",
-    `<p>PlasmidCraft is a desktop workspace for DNA and protein sequence analysis, annotation, and molecular cloning design.</p><p>Prepared by Huiwang Ai at the University of Virginia with ChatGPT Codex. Contact: <a href="mailto:huiwang.ai@virginia.edu">huiwang.ai@virginia.edu</a>.</p><p>Version 0.6.1 · Desktop app. Biology tools process files locally. Optional AI requests and NCBI BLAST submissions send only the context you review and choose to share.</p><p>Current features include maps, annotation libraries, primer design/PCR, Sanger alignment with trace evidence, restriction/overlap/Golden Gate assembly, and protein/ORF analysis. The default example is the supplied pET-21b(+) plasmid.</p>`,
+    `<p>PlasmidCraft is a desktop workspace for DNA and protein sequence analysis, annotation, and molecular cloning design.</p><p>Prepared by Huiwang Ai at the University of Virginia with ChatGPT Codex. Contact: <a href="mailto:huiwang.ai@virginia.edu">huiwang.ai@virginia.edu</a>.</p><p>Version 0.6.2 · Desktop app. Biology tools process files locally. Optional AI requests and NCBI BLAST submissions send only the context you review and choose to share.</p><p>Current features include maps, annotation libraries, primer design/PCR, Sanger alignment with trace evidence, restriction/overlap/Golden Gate assembly, and protein/ORF analysis. The default example is the supplied pET-21b(+) plasmid.</p>`,
   ),
 );
 let dragDepth = 0;

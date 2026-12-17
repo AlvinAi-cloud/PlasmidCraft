@@ -59,7 +59,10 @@ export function exportFigure({doc,state,modal,active,make,platform,toast}) {
     '</div><div class="figure-checks">'+option("features","Features",state.showFeatures)+
     option("primers","Primers",state.showPrimers)+option("enzymes",state.mapSelectedEnzymesOnly ? "Selected sites":"Enzyme sites",state.showEnzymes)+
     option("lengths","Label details",true)+option("title","Document name",true)+
-    option("transparent","Transparent",false)+'</div><p class="analysis-note"><span id="figure-scope"></span>Selections and temporary previews are excluded.</p><div id="modal-error" class="modal-error" role="alert"></div></div>',
+    option("transparent","Transparent",false)+'</div>'+
+    '<div id="figure-lettering" hidden><label><input id="figure-editable" type="checkbox">Keep curved labels as editable text</label>'+
+    '<span>Leave off for Word, PowerPoint and Affinity. Vector outlines preserve the lettering.</span></div>'+
+    '<p class="analysis-note"><span id="figure-scope"></span>Selections and temporary previews are excluded.</p><div id="modal-error" class="modal-error" role="alert"></div></div>',
     '<button class="button" data-action="close-modal">Cancel</button><button class="button primary" id="figure-save">Export SVG…</button>');
   const dialog = document.getElementById("modal");
   const $ = id => dialog.querySelector("#figure-"+id);
@@ -81,8 +84,10 @@ export function exportFigure({doc,state,modal,active,make,platform,toast}) {
       const width = format === "png" ? Number($("size").value) : null;
       $("size-label").hidden = format!=="png";
       $("lengths").disabled = tight;
+      $("lettering").hidden = !tight || format!=="svg" || !$("features").checked;
       preview.parentElement.classList.toggle("transparent",transparent);
       const svg=make(doc,{exporting:true,tight,features:$("features").checked,primers:$("primers").checked,
+        outlineLabels:format==="png" || !$("editable").checked,
         enzymes:$("enzymes").checked,showLengths:$("lengths").checked});
       $("scope").textContent = "";
       if (tight && $("features").checked) {

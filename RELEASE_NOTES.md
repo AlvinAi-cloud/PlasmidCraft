@@ -1,18 +1,16 @@
-# PlasmidCraft 0.6.1
+# PlasmidCraft 0.6.2
 
-**The expanded feature library is available offline from first launch.** Open **Tools → Feature Libraries** to browse 1,064 reference entries across 388 feature names. Different sequence variants can share the same name.
+**This update fixes missing feature labels when you insert a Tight map SVG into Microsoft Word or open it in Affinity Designer.** The default export draws curved names as vector outlines, so they stay sharp when you resize the figure. We verified the fix in Word for Mac and Affinity Designer 2.
 
-## What's new
+## Exporting a map
 
-- The built-in catalog adds 996 selected references to the original 68. Each entry includes its source information.
-- **Search all libraries** combines saved imports and built-in entries in one view. Matching entries share a row that lists their sources. Your imported libraries stay on your device.
-- Browse 50 entries per page or search across the full collection by name, source identifier or accession. The controls adapt to smaller windows.
-- **Export .pclib** and **Export CSV** save the entire active library, even with filters applied.
-
-The additional references come from [GenoLIB, Supplemental File S4](https://doi.org/10.1093/nar/gkv272) by Adames et al. (2015), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). PlasmidCraft selected a subset, removed duplicate patterns and standardized labels and categories.
+- To fix an existing figure, export the map again and replace the picture in your document. Both the quick SVG command and **File → Export Figure…** use the new default.
+- If your graphics editor supports text along a path and you want to edit individual letters, choose **On the circle** and enable **Keep curved labels as editable text**. Leave this option off for Word and Affinity.
+- More precise letter spacing fits more names on crowded maps. The preview shows how many features still lack room for a label. Use **Choose features** to adjust the map.
+- Names with characters outside the bundled alphabet use ordinary text. Your underlying document and feature coordinates stay unchanged.
 
 ## Installation
 
-Save open projects and back up your personal libraries before updating. Choose the Apple Silicon or Intel Mac disk image, Windows x64 installer or Linux amd64 Debian package. See **INSTALLING.md** and **SHA256SUMS.txt** below. The Mac packages are ad hoc signed and have not been notarized. The Windows installer is unsigned.
+Save your work and choose the Apple Silicon or Intel Mac disk image, Windows x64 installer or Linux amd64 Debian package. See **INSTALLING.md** and **SHA256SUMS.txt** below. The Mac apps have ad hoc signatures and lack Apple notarization. The Windows installer is unsigned.
 
 Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Contact [huiwang.ai@virginia.edu](mailto:huiwang.ai@virginia.edu).

@@ -1,9 +1,10 @@
-# PlasmidCraft 0.6.1 verification
+# PlasmidCraft 0.6.2 verification
 
 These checks cover the software. Experimental outcomes still require independent validation. See the build report and checksums attached to the release for package verification.
 
 ## Automated coverage
 
+- Tight map checks compare on-screen names with the accessible names on the exported vector shapes. They exercise quick SVG export, editable curved text, hidden features, repeated names, the circular seam, Unicode lettering and PNG dimensions.
 - The feature library checks verify 1,064 distinct public reference entries, record identifiers, source hashes and attribution. They cover combined browsing with saved imports, duplicate grouping, paging, filters, narrow windows and full-library exports.
 - File handling checks cover repeated opens, Save As destinations, disk changes and deletions, symlinks, Unicode paths, permission failures, mixed imports, format migration and long GenBank identifiers and comments.
 - Workspace checks cover independent document navigation, searches, zoom, restored scroll positions and drafts, reattached sources, numbering references after origin changes, and review views opened from View.

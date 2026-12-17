@@ -1,4 +1,4 @@
-# AI Assistant in PlasmidCraft 0.6.1
+# AI Assistant in PlasmidCraft 0.6.2
 
 The **AI Assistant** toolbar button toggles a docked panel beside the sequence inspector. It leaves map/sequence editing available. On narrow windows it tiles below the editor. Close with the panel’s × button; the conversation and message draft remain available. Opening or closing other tool dialogs does not cancel AI work. Closing the AI panel itself cancels pending sign-in/inference and suppresses late responses.
 

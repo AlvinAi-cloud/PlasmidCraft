@@ -57,6 +57,8 @@ Recovery includes unsaved documents and supported draft settings with their sour
 
 Choose **File → Export Figure…** to preview the map independently of screen zoom. Use SVG for a scalable illustration or choose a PNG width. Toggle labels, details, sites, document name and background as needed. **On the circle** uses your Tight map feature choices. Check the feature count before exporting a crowded map. The export excludes temporary previews and selection highlighting.
 
+For Word, PowerPoint or Affinity, use the default SVG settings. PlasmidCraft draws curved feature names as vector outlines so the lettering stays visible when you resize the image. Names with characters outside the bundled alphabet use standard text. If you need to edit the names in a program that supports text along a path, choose **On the circle** and enable **Keep curved labels as editable text**. To update an older figure in a document, export it again and replace the inserted picture.
+
 ## Choose a workflow
 
 | Task | Where to begin | Guide |

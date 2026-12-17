@@ -1,4 +1,4 @@
-# PlasmidCraft 0.6.1 release guide
+# PlasmidCraft 0.6.2 release guide
 
 The product name is **PlasmidCraft**. Production builds use `org.plasmidcraft.desktop`. The isolated macOS preview uses `org.plasmidcraft.preview06`, so local settings, recovery storage and AI sign-ins may start empty.
 

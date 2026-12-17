@@ -54,7 +54,9 @@ try {
   await page.locator('[data-export="svg"]').click();
   const svg = await fs.readFile(await (await pending).path(), "utf8");
   assert.match(svg, /data-map-style="tight"/);
-  assert.equal((svg.match(/<textPath /g) || []).length, 6);
+  assert.equal((svg.match(/<path class="compact-feature-label"/g) || []).length, 6);
+  assert.doesNotMatch(svg, /<textPath|#compact-label-/);
+  assert.match(svg, /aria-label="Regulatory region"/);
   assert.equal(
     await page.evaluate(
       (svg) =>

@@ -1,5 +1,6 @@
 /** Tight maps use a single ring, independent of annotation density. */
 import { featureLength, displayLocation, featureColor } from "./core.mjs";
+import { curvedLabelPath, curvedLabelWidth } from "./map-lettering.mjs";
 const TAU = 2 * Math.PI;
 const e = (s) =>
   String(s ?? "").replace(
@@ -136,7 +137,10 @@ export function compactMapLayout(features, length, {fontSize=11.3}={}) {
   const labelRadius = baseRadius + 34;
   const items = features.map((feature,index)=>{
     const span = labelSpan(feature,length);
-    const width = labelWidth(feature.name,fontSize)*1.07+10;
+    // Share the exported lettering's advance widths with the editor. Keep
+    // a gap for native font differences, including across the circular seam.
+    const measured = curvedLabelWidth(feature.name,fontSize);
+    const width = measured === null ? labelWidth(feature.name,fontSize)*1.07+10 : measured*1.04+9;
     const center = ((span.start+span.end)/2/length)*TAU-Math.PI/2;
     const extent = (span.end-span.start)/length*TAU;
     return {feature,index,span,center,extent,width,radius:baseRadius,lane:0,
@@ -184,6 +188,7 @@ export function compactCircularSvg(
     layout: prepared,
     showPrimers = true,
     showEnzymes = false,
+    outlineLabels = false,
     enzymes = [],
     zoom = 1,
     selectedFeatureId = null,
@@ -242,6 +247,20 @@ export function compactCircularSvg(
     const color = displayedColor(feature).slice(1);
     const rgb = color.length===3 ? [...color].map(c=>parseInt(c+c,16)) : [0,2,4].map(i=>parseInt(color.slice(i,i+2),16));
     const ink = fits && rgb[0]*.299+rgb[1]*.587+rgb[2]*.114<144 ? "#ffffff" : "#172f28";
+    if (outlineLabels) {
+      const path = curvedLabelPath(feature.name, fontSize, labelRadius, b);
+      const attrs = 'class="compact-feature-label" fill="'+ink+'" aria-label="'+e(feature.name)+'"';
+      if (path) {
+        names.push('<path '+attrs+' d="'+path+'"/>');
+      } else {
+        // A system font can shape scripts outside the bundled alphabet.
+        // Keep the whole name together as regular text on the tangent.
+        const [x,y] = point(labelRadius,b);
+        const rotation = b*180/Math.PI + (Math.sin(b)>0 ? -90 : 90);
+        names.push('<text '+attrs+' transform="translate('+xy([x,y])+') rotate('+rotation.toFixed(3)+')" text-anchor="middle" font-weight="600" font-size="'+fontSize+'">'+e(feature.name)+'</text>');
+      }
+      continue;
+    }
     names.push('<defs><path id="compact-label-'+index+'" d="'+textArc(labelRadius,b,arcWidth)+'"/></defs>'+
       '<text class="compact-feature-label" pointer-events="all" data-feature="'+e(feature.id)+'" font-size="'+fontSize+'" font-weight="600" fill="'+ink+'"'+
       (fits?' stroke="'+displayedColor(feature)+'" stroke-width="1.7" stroke-linejoin="round" paint-order="stroke"':'')+

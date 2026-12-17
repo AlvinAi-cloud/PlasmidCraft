@@ -72,15 +72,40 @@ try {
   await l("#export-button").click();
   const svg = (await download('[data-export="svg"]')).toString();
   assert.equal((svg.match(/<circle /g)||[]).length,1);
-  assert.equal((svg.match(/<textPath /g)||[]).length,8);
+  assert.equal((svg.match(/<path class="compact-feature-label"/g)||[]).length,8);
+  assert.doesNotMatch(svg,/<textPath|#compact-label-|<image\b/);
+  const textOnMap = await labels.allTextContents();
+  const exportedNames = await page.evaluate(s => [...new DOMParser()
+    .parseFromString(s,"image/svg+xml").querySelectorAll("path.compact-feature-label")]
+    .map(p=>p.getAttribute("aria-label")),svg);
+  assert.deepEqual(exportedNames,textOnMap);
   assert.doesNotMatch(svg,/T7 terminator|tight-outline|data-feature|tight-choices|aria-pressed/);
   await l("#export-button").click();
   await l('#export-menu [data-command="export-figure"]').click();
   assert.match(await l("#figure-scope").textContent(),/8 features/);
+  assert.ok(await l("#figure-editable").isVisible());
+  assert.ok(!(await l("#figure-editable").isChecked()));
+  const portable = (await download("#figure-save")).toString();
+  assert.equal(portable,svg);
+  const figure = async()=>{
+    await l("#export-button").click();
+    await l('#export-menu [data-command="export-figure"]').click();
+  };
+  await figure();
+  await l("#figure-editable").check();
+  const editable = (await download("#figure-save")).toString();
+  assert.equal((editable.match(/<textPath /g)||[]).length,8);
+  assert.doesNotMatch(editable,/<path class="compact-feature-label"/);
+  await figure();
+  await l("#figure-features").uncheck();
+  assert.ok(await l("#figure-editable").isHidden());
+  await l("#figure-features").check();
   await l("#figure-layout").selectOption("standard");
+  assert.ok(await l("#figure-editable").isHidden());
   assert.equal(await l("#figure-scope").textContent(),"");
   await l("#figure-layout").selectOption("tight");
   await l("#figure-format").selectOption("png");
+  assert.ok(await l("#figure-editable").isHidden());
   const png = await download("#figure-save");
   assert.equal(png.readUInt32BE(16),1800);
   assert.equal(png.readUInt32BE(20),1800);

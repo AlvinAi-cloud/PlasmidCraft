@@ -70,6 +70,7 @@ if standard.exists():
 quickjs = root / "data/notices/QUICKJS-LICENSES.txt"
 if quickjs.exists():
     parts.append("\nQuickJS computation runtime (MIT)\n" + quickjs.read_text())
+parts.append("\n" + (root / "data/notices/MAP-LETTERS.txt").read_text())
 if missing:
     raise SystemExit("Run cargo fetch --locked first; missing crates: " + ", ".join(missing))
 (root / "THIRD_PARTY_NOTICES.txt").write_text("".join(parts))

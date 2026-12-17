@@ -1,4 +1,4 @@
-# PlasmidCraft 0.6.1
+# PlasmidCraft 0.6.2
 
 PlasmidCraft is a desktop editor for plasmid maps, DNA and protein sequences. Work locally on macOS, Windows or Linux. Connected AI and online searches are optional.
 
@@ -6,9 +6,15 @@ Prepared by **Huiwang Ai at the University of Virginia with ChatGPT Codex**. Con
 
 ![PlasmidCraft map and Inspector](docs/screenshots/0.6/map.png)
 
-## What's new in 0.6.1
+## What's new in 0.6.2
 
-**Tools → Feature Libraries** now includes 1,064 offline reference entries across 388 feature names. The catalog combines the original 68 entries with 996 selected sequence variants from [GenoLIB](https://doi.org/10.1093/nar/gkv272). No import is required.
+**Tight map labels now stay visible in Word and Affinity Designer.** SVG exports draw curved names as vector outlines by default. For a figure already in a document, export the map again and replace the old picture. Choose **File → Export Figure… → On the circle** and enable **Keep curved labels as editable text** only if your graphics editor supports text along a path.
+
+Improved letter spacing fits more names on crowded maps. SVG and PNG exports use the same feature choices. The preview tells you how many visible features still lack space for a name.
+
+## Offline feature library
+
+**Tools → Feature Libraries** includes 1,064 offline reference entries across 388 feature names. The catalog combines the original 68 entries with 996 selected sequence variants from [GenoLIB](https://doi.org/10.1093/nar/gkv272). No import is required.
 
 Use **Search all libraries** to browse your saved imports alongside the built-in catalog. Identical entries share a row with their sources. Filters search all pages. Export saves the full active library. See [Feature libraries](docs/FEATURE_CATALOG_AND_EXCHANGE.md) for details and attribution.
 
@@ -22,7 +28,7 @@ Use **Search all libraries** to browse your saved imports alongside the built-in
 - Review changes on demand with **View → What Changed?** and **View → Edit History…**. AI results also offer a direct comparison with their source.
 - Keep named assistant conversations separate by connection, inspect what Send will share and remove retained attachments individually.
 
-[Download PlasmidCraft 0.6.1](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.6.1) for macOS, Windows or Linux. See [Getting started](docs/GETTING_STARTED.md), [installation](docs/INSTALLING.md) and [verification](docs/VALIDATION.md).
+[Download PlasmidCraft 0.6.2](https://github.com/AlvinAi-cloud/PlasmidCraft/releases/tag/v0.6.2) for macOS, Windows or Linux. See [Getting started](docs/GETTING_STARTED.md), [installation](docs/INSTALLING.md) and [verification](docs/VALIDATION.md).
 
 ## Features
 

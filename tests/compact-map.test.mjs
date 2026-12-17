@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { letters } from "../viewer/vendor/map-letters.mjs";
+import { curvedLabelPath } from "../viewer/map-lettering.mjs";
 import {
   compactMapLayout,
   compactCircularSvg,
@@ -119,5 +121,50 @@ test("hiding unlabeled marks keeps the remaining names visible across the circul
       for (const [x,y] of a.labelIntervals) for (const [u,v] of b.labelIntervals)
         assert.ok(y<=u+1e-8 || v<=x+1e-8);
     }
+  }
+});
+
+test("portable labels use standalone vector shapes on both halves of the circle", () => {
+  const features = [
+    feature("top", 0, 150, "α & β <A>"),
+    feature("bottom", 530, 900, "α & β <A>"),
+    feature("outside", 199, 200, "Sample 5′ (±)"),
+    feature("unicode", 880, 900, "例示 & text"),
+  ];
+  const record = {features, sequence:"N".repeat(1000), topology:"circular", name:"Test", primers:[]};
+  const portable = compactCircularSvg(record, {outlineLabels:true});
+  const screen = compactCircularSvg(record);
+  const arcs = svg => svg.match(/<path class="feature-arc" [^>]+>/g);
+  assert.deepEqual(arcs(portable), arcs(screen));
+  assert.equal((screen.match(/<textPath /g)||[]).length, 4);
+  assert.doesNotMatch(portable, /<textPath|<defs|<image|href=|NaN|Infinity/);
+  const shapes = [...portable.matchAll(/<path class="compact-feature-label" [^>]*?aria-label="([^"]+)" d="([^"]+)"/g)];
+  assert.equal(shapes.length,3);
+  assert.equal(shapes[0][1],"α &amp; β &lt;A&gt;");
+  assert.equal(shapes[0][1],shapes[1][1]);
+  assert.notEqual(shapes[0][2],shapes[1][2]);
+  for (const [, , shape] of shapes) assert.match(shape,/^M[-.\d MLQZ]+Z$/);
+  assert.match(portable, /<text class="compact-feature-label" [^>]*>例示 &amp; text<\/text>/);
+  const filtered = compactCircularSvg(record,{outlineLabels:true,hiddenFeatures:new Set(["outside"])});
+  assert.doesNotMatch(filtered, /Sample 5′/);
+});
+
+test("measured lettering fits a crowded group while keeping a single ring", () => {
+  // The former width estimate dropped one of these eight names near the seam.
+  const features = Array.from({length: 8}, (_,i) =>
+    feature(String(i), 750+i*6, 754+i*6, i%2 ? "Signal" : "Element"));
+  const layout = compactMapLayout(features, 1000);
+  assert.equal(layout.laneCount,1);
+  assert.ok(layout.items.every(it=>it.labelCenter!==null));
+  const record = {features, sequence:"N".repeat(1000), topology:"circular", name:"Test", primers:[]};
+  const svg = compactCircularSvg(record,{outlineLabels:true});
+  assert.equal((svg.match(/class="compact-feature-label"/g)||[]).length,features.length);
+});
+
+test("all bundled lettering resolves after Unicode normalization", () => {
+  for (const char of Object.keys(letters)) {
+    if (!char.trim()) continue;
+    const path = curvedLabelPath(char, 11.3, 220, 2.75);
+    assert.match(path, /^M[-.\d MLQZ]+Z$/, char);
   }
 });
