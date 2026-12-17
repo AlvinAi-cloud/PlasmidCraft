@@ -93,6 +93,8 @@ try {
   await command("recover");
   await loc('[data-decision="now"]').click();
   await loc("#recovery-status").waitFor({state:"visible"});
+  // Closing Alpha can leave the badge visible from a previous backup. Wait for this write.
+  await loc("#toast").filter({hasText:"Saved a local recovery snapshot."}).waitFor({state:"visible"});
   await page.reload();
   await loc("#plasmid-map").waitFor();
   await command("recover");

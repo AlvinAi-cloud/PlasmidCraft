@@ -888,7 +888,7 @@
     },
     {
       "path": "tests/workspace-ui-smoke.mjs",
-      "sha256": "2d14f9cae8d6e1c5ffde19733213411547ea5659cbc4c0b01e755d4feec70fbe"
+      "sha256": "6dc3860ec0e9fed644c98f82c737f39690fc1e969320cad41c1a4a5adb41de03"
     },
     {
       "path": "tests/workspace.test.mjs",
